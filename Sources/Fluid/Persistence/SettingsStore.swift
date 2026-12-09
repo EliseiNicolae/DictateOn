@@ -5567,9 +5567,16 @@ final class SettingsStore: ObservableObject {
             }
         }
 
+        /// The only speech models this build lists. The others stay in the code and still run
+        /// when something selects them directly, such as a saved choice or a test.
+        static let offeredModels: Set<SpeechModel> = [.cohereV2Nano, .parakeetTDTv2, .parakeetTDT]
+
         /// Returns models available for the current Mac's architecture and OS
         static var availableModels: [SpeechModel] {
             allCases.filter { model in
+                guard Self.offeredModels.contains(model) else {
+                    return false
+                }
                 if model == .whisperLargeTurbo, !CPUArchitecture.isAppleSilicon {
                     return false
                 }

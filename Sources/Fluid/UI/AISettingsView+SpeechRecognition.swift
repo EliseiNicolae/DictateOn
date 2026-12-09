@@ -50,7 +50,7 @@ extension VoiceEngineSettingsView {
                                 .foregroundStyle(self.voiceEngineSecondaryText)
                             Spacer()
                             Menu {
-                                ForEach(SpeechProviderFilter.allCases) { option in
+                                ForEach(SpeechProviderFilter.options(for: SettingsStore.SpeechModel.availableModels)) { option in
                                     Button(option.displayName) {
                                         self.viewModel.providerFilter = option
                                     }

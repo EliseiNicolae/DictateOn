@@ -77,6 +77,26 @@ enum SpeechProviderFilter: String, CaseIterable, Identifiable {
 
     var id: String { self.rawValue }
     var displayName: String { self == .nvidia ? "FluidVoice / NVIDIA" : self.rawValue }
+
+    /// The provider this filter keeps. "All" keeps every provider.
+    var provider: SettingsStore.SpeechModel.Provider? {
+        switch self {
+        case .all: return nil
+        case .nvidia: return .nvidia
+        case .apple: return .apple
+        case .cohere: return .cohere
+        case .openai: return .openai
+        case .qwen: return .qwen
+        }
+    }
+
+    /// "All" plus every provider that has a model in `models`, so the menu has no empty choice.
+    static func options(for models: [SettingsStore.SpeechModel]) -> [SpeechProviderFilter] {
+        let providers = Set(models.map(\.provider))
+        return self.allCases.filter { filter in
+            filter.provider.map { providers.contains($0) } ?? true
+        }
+    }
 }
 
 enum AISettingsLayout {

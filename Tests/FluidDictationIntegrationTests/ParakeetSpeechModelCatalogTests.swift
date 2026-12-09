@@ -172,7 +172,7 @@ final class ParakeetSpeechModelCatalogTests: XCTestCase {
             XCTAssertTrue(model.supportsCustomVocabulary, "Real CTC110m boosting is verified for both variants")
             XCTAssertEqual(model.streamingPreviewIntervalSeconds, SettingsStore.SpeechModel.parakeetTDTv2.streamingPreviewIntervalSeconds)
             XCTAssertEqual(model.minimumStreamingPreviewSeconds, SettingsStore.SpeechModel.parakeetTDTv2.minimumStreamingPreviewSeconds)
-            XCTAssertEqual(SettingsStore.SpeechModel.availableModels.contains(model), CPUArchitecture.isAppleSilicon)
+            XCTAssertFalse(SettingsStore.SpeechModel.availableModels.contains(model), "This build lists only its three offered models")
         }
         XCTAssertEqual(SettingsStore.SpeechModel.fluidParakeetMini.humanReadableName, "Fluid Speech Mini")
         XCTAssertEqual(SettingsStore.SpeechModel.fluidParakeetPico.humanReadableName, "Fluid Speech Pico")

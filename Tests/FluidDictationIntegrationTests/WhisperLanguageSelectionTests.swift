@@ -47,7 +47,7 @@ final class WhisperLanguageSelectionTests: XCTestCase {
         XCTAssertFalse(model.isWhisperModel)
         XCTAssertFalse(model.supportsStreaming)
         XCTAssertTrue(model.hasPerformanceRatings)
-        XCTAssertEqual(SettingsStore.SpeechModel.availableModels.contains(model), CPUArchitecture.isAppleSilicon)
+        XCTAssertFalse(SettingsStore.SpeechModel.availableModels.contains(model), "This build lists only its three offered models")
         XCTAssertFalse(SettingsStore.SpeechModel.availableModels.contains(.qwen3Asr))
     }
 
