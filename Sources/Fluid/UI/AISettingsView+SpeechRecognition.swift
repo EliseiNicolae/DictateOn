@@ -743,7 +743,7 @@ extension VoiceEngineSettingsView {
     }
 
     private func speechModelSubtitle(for model: SettingsStore.SpeechModel) -> String {
-        if [.fluidParakeetMini, .fluidParakeetPico, .fluidParakeetPro].contains(model) {
+        if [.fluidParakeetMini, .fluidParakeetPico, .fluidParakeetPro].contains(model) || model.isCohereV2Model {
             return model.languageSupport
         }
         switch model {

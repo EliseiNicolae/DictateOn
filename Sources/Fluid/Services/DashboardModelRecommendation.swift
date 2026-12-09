@@ -32,6 +32,8 @@ enum DashboardModelRecommendationPolicy {
             return settings.selectedAppleSpeechLocaleIdentifier.split(separator: "-").first.map(String.init)
         case .cohereTranscribeSixBit:
             return settings.selectedCohereLanguage.rawValue
+        case .cohereV2Nano:
+            return CohereV2SpeechModelCatalog.languageCode
         case .nemotronOffline, .nemotronStreaming, .nemotronStreaming320:
             return settings.selectedNemotronLanguage.rawValue.split(separator: "-").first.map(String.init)
         default:

@@ -159,6 +159,7 @@ enum VoiceEngineLanguageCatalog {
         if language.id == "en" {
             routes.append(Self.route(language, .parakeetTDTv2, .automatic))
             routes.append(Self.route(language, .parakeetRealtime, .automatic))
+            routes.append(Self.route(language, .cohereV2Nano, .automatic))
         }
 
         if Self.parakeetV3LanguageIDs.contains(language.id) {
