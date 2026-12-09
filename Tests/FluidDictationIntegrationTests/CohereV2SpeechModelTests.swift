@@ -111,47 +111,84 @@ final class CohereV2SpeechModelTests: XCTestCase {
         XCTAssertEqual(units.decoder, .cpuOnly)
     }
 
-    func testStopReusesWhatLivePreviewsAlreadyDecoded() {
-        let window = 560_000
-        func route(_ live: CohereV2Provider.Live, total: Int = 48_000) -> CohereV2Provider.FinalRoute {
-            CohereV2Provider.finalRoute(live: live, language: "en", totalSamples: total, windowSamples: window)
+    func testStopReusesWhatLivePreviewsAlreadyDecoded() throws {
+        func live(
+            language: String = "en",
+            sampleCount: Int = 32_000,
+            closed: Int = 0,
+            openStart: Int = 0,
+            preview: CohereV2WindowTranscript?
+        ) throws -> CohereV2Provider.Live {
+            var live = CohereV2Provider.Live(language: language)
+            live.sampleCount = sampleCount
+            live.closed = try (0..<closed).map { _ in try Self.windowTranscript(seconds: 15, words: [], speechFrames: []) }
+            live.openStart = openStart
+            live.openPreview = preview
+            return live
         }
+        func route(_ live: CohereV2Provider.Live?, total: Int = 48_000, settled: Bool = false) -> CohereV2Provider.FinalRoute {
+            CohereV2Provider.finalRoute(live: live, language: "en", totalSamples: total, nothingSaidAfterPreview: settled)
+        }
+        let preview = try Self.windowTranscript(seconds: 2, words: [], speechFrames: [], tokens: [5, 6])
+        let silentPreview = try Self.windowTranscript(seconds: 2, words: [], speechFrames: [], tokens: [])
+
         // No preview ran: the whole recording in one go.
-        XCTAssertEqual(route(.idle), .oneShot)
-
-        // The recording fits one window: the last preview's tokens are the draft for the final.
-        XCTAssertEqual(route(.window(language: "en", sampleCount: 32_000, tokens: [5, 6])), .draftedWindow)
-        XCTAssertEqual(route(.window(language: "en", sampleCount: 32_000, tokens: [5, 6]), total: window), .draftedWindow)
-        func settledRoute(_ live: CohereV2Provider.Live, total: Int = 48_000) -> CohereV2Provider.FinalRoute {
-            CohereV2Provider.finalRoute(
-                live: live,
-                language: "en",
-                totalSamples: total,
-                windowSamples: window,
-                nothingSaidAfterPreview: true
-            )
-        }
-        // Nothing was said after that preview: its text is the final. The other states never take that route.
-        XCTAssertEqual(settledRoute(.window(language: "en", sampleCount: 32_000, tokens: [5, 6])), .lastPreview)
-        XCTAssertEqual(settledRoute(.window(language: "en", sampleCount: 32_000, tokens: [])), .oneShot)
-        XCTAssertEqual(settledRoute(.window(language: "en", sampleCount: 32_000, tokens: [5, 6]), total: window + 1), .oneShot)
-        XCTAssertEqual(settledRoute(.idle), .oneShot)
+        XCTAssertEqual(route(nil), .oneShot)
+        // The open window's last preview is the draft for the final; with nothing said after it, it is the final.
+        XCTAssertEqual(try route(live(preview: preview)), .draftedWindow)
+        XCTAssertEqual(try route(live(preview: preview), settled: true), .lastPreview)
+        // However long the recording: closed windows are already decoded.
+        XCTAssertEqual(try route(live(sampleCount: 600_000, closed: 3, preview: preview), total: 620_000), .draftedWindow)
+        // A preview that heard nothing leaves nothing to draft from; closed windows are still worth reusing.
+        XCTAssertEqual(try route(live(preview: silentPreview), settled: true), .oneShot)
         XCTAssertEqual(
-            settledRoute(.stream(language: "en", sampleCount: window + 16_000, committedWindows: 1), total: window + 160_000),
-            .finishStream
+            try route(live(sampleCount: 300_000, closed: 1, openStart: 200_000, preview: nil), total: 320_000),
+            .draftedWindow
         )
-        // Nothing to draft from, another language, more audio previewed than recorded, or past one window.
-        XCTAssertEqual(route(.window(language: "en", sampleCount: 32_000, tokens: [])), .oneShot)
-        XCTAssertEqual(route(.window(language: "fr", sampleCount: 32_000, tokens: [5, 6])), .oneShot)
-        XCTAssertEqual(route(.window(language: "en", sampleCount: 64_000, tokens: [5, 6])), .oneShot)
-        XCTAssertEqual(route(.window(language: "en", sampleCount: 32_000, tokens: [5, 6]), total: window + 1), .oneShot)
+        // Another language, more audio previewed than recorded, or a preview of another window start.
+        XCTAssertEqual(try route(live(language: "fr", preview: preview)), .oneShot)
+        XCTAssertEqual(try route(live(sampleCount: 64_000, preview: preview)), .oneShot)
+        XCTAssertEqual(try route(live(openStart: 16_000, preview: preview), settled: true), .oneShot)
+    }
 
-        // Past one window the stream is finished only when it holds decoded windows the final can reuse.
-        let long = window + 160_000
-        XCTAssertEqual(route(.stream(language: "en", sampleCount: window + 16_000, committedWindows: 1), total: long), .finishStream)
-        XCTAssertEqual(route(.stream(language: "en", sampleCount: window + 16_000, committedWindows: 0), total: long), .oneShot)
-        XCTAssertEqual(route(.stream(language: "fr", sampleCount: window + 16_000, committedWindows: 2), total: long), .oneShot)
-        XCTAssertEqual(route(.stream(language: "en", sampleCount: long + 16_000, committedWindows: 2), total: long), .oneShot)
+    func testLiveWindowsStayOnTheEncodersFifteenSecondShape() {
+        // Speech-loud tone with a short quiet stretch every 3 s.
+        let samples: [Float] = (0..<(50 * 16_000)).map { (index: Int) -> Float in
+            let level: Float = index % 48_000 < 4000 ? 0.001 : 0.3
+            return level * Float(sin(Double(index) / 7))
+        }
+        for (plan, longest) in [
+            (CohereV2Provider.liveWindowPlan, 15 * 16_000),
+            (CohereV2Provider.talkingWindowPlan, 13 * 16_000),
+        ] {
+            var start = 0
+            var windows: [LongAudioWindowPlanner.Window] = []
+            while let next = LongAudioWindowPlanner.closedWindow(in: samples, from: start, options: plan) {
+                windows.append(next.window)
+                XCTAssertGreaterThan(next.nextStart, start)
+                XCTAssertLessThan(next.nextStart, next.window.endSample)
+                start = next.nextStart
+            }
+            XCTAssertGreaterThanOrEqual(windows.count, 3)
+            for window in windows {
+                XCTAssertLessThanOrEqual(window.endSample - window.startSample, longest)
+            }
+            // The open window at the end is never longer than one window either.
+            XCTAssertLessThanOrEqual(samples.count - start, longest)
+        }
+        // Windows closed while the speaker talks are shorter, so the open one never outgrows the 15 s shape.
+        XCTAssertLessThan(CohereV2Provider.talkingWindowSeconds, CohereV2Provider.liveWindowSeconds)
+    }
+
+    func testStopReusesStretchesDecodedDuringTheRecording() throws {
+        let earlier = try Self.windowTranscript(seconds: 3, words: [], speechFrames: [], startSample: 80_000)
+        // The same stretch, its edges a little off after the window was decoded with more audio.
+        XCTAssertNotNil(CohereV2Provider.reusableRetry(for: 82_000..<130_000, in: [earlier]))
+        XCTAssertNotNil(CohereV2Provider.reusableRetry(for: 76_000..<126_000, in: [earlier]))
+        // Another stretch.
+        XCTAssertNil(CohereV2Provider.reusableRetry(for: 90_000..<128_000, in: [earlier]))
+        XCTAssertNil(CohereV2Provider.reusableRetry(for: 80_000..<140_000, in: [earlier]))
+        XCTAssertNil(CohereV2Provider.reusableRetry(for: 80_000..<128_000, in: []))
     }
 
     func testStopLeavesOutTheSoundOfItsShortcut() {
@@ -170,47 +207,33 @@ final class CohereV2SpeechModelTests: XCTestCase {
         let gaps = [
             TimedWordMerge.Gap(start: 1, end: 4, window: 0),
             TimedWordMerge.Gap(start: 6, end: 9, window: 0),
-            TimedWordMerge.Gap(start: 10, end: 60, window: 0),
+            TimedWordMerge.Gap(start: 10, end: 60, window: 1),
+            TimedWordMerge.Gap(start: 61, end: 64, window: 1),
         ]
-        // Speech heard in the first and third stretches only, away from their edges.
-        let speech = [2.0, 2.08, 2.16, 2.24, 6.1, 30.0, 30.08, 30.16, 30.24]
+        // Speech heard in the first and third stretches only, away from their edges, by the window holding each.
+        let speech = [[2.0, 2.08, 2.16, 2.24, 6.1, 62.0, 62.08, 62.16, 62.24], [30.0, 30.08, 30.16, 30.24]]
         let spans = CohereV2Provider.retrySpans(
             gaps: gaps,
             speechFrameCenters: speech,
             windowSeconds: 35,
-            sampleCount: 960_000
+            sampleCount: 1_200_000
         )
-        // The second stretch has one frame, at its edge. The third is cut to one window around its middle.
+        // The second stretch has one frame, at its edge. The third is cut to one window around its middle. The
+        // fourth has speech only in the frames of a window that does not hold it.
         XCTAssertEqual(spans, [16_000..<64_000, 280_000..<840_000])
     }
 
-    func testDraftedFinalGivesWayWhenTheWindowHoldsSpeechWithoutWords() throws {
-        let words = [("hello", 0.2, 0.6), ("world", 9.0, 9.5)]
-        func skipped(words: [(String, Double, Double)] = words, speechFrames: [Double]) throws -> Bool {
-            let window = try Self.windowTranscript(seconds: 10, words: words, speechFrames: speechFrames)
-            return CohereV2Provider.heardSpeechWithoutWords(in: window, sampleRate: 16_000)
-        }
-        // Speech in the middle of a long stretch with no words: the library decodes that stretch again.
-        XCTAssertTrue(try skipped(speechFrames: [4.0, 4.08, 4.16, 4.24, 4.32]))
-        // Too little speech there, speech only next to the words around it, or speech only where words are.
-        XCTAssertFalse(try skipped(speechFrames: [4.0, 4.08, 4.16]))
-        XCTAssertFalse(try skipped(speechFrames: [0.7, 0.75, 0.8, 8.8, 8.9]))
-        XCTAssertFalse(try skipped(speechFrames: [0.3, 0.4, 0.5, 9.1, 9.2, 9.3]))
-        // Words all along the window leave no stretch to check.
-        let dense = (0..<10).map { ("word", Double($0) + 0.1, Double($0) + 0.9) }
-        XCTAssertFalse(try skipped(words: dense, speechFrames: (0..<100).map { Double($0) / 10 }))
-        // Speech and no word at all.
-        XCTAssertTrue(try skipped(words: [], speechFrames: [3.0, 3.08, 3.16, 3.24]))
-        XCTAssertFalse(try skipped(words: [], speechFrames: []))
-    }
-
     private static func windowTranscript(
-        seconds: Double, words: [(String, Double, Double)], speechFrames: [Double]
+        seconds: Double,
+        words: [(String, Double, Double)],
+        speechFrames: [Double],
+        tokens: [Int] = [1],
+        startSample: Int = 0
     ) throws -> CohereV2WindowTranscript {
         let json: [String: Any] = [
-            "startSample": 0,
-            "endSample": Int(seconds * 16_000),
-            "tokens": [1],
+            "startSample": startSample,
+            "endSample": startSample + Int(seconds * 16_000),
+            "tokens": tokens,
             "text": words.map(\.0).joined(separator: " "),
             "capped": false,
             "words": words.map { ["text": $0.0, "start": $0.1, "end": $0.2, "space": true] as [String: Any] },
@@ -276,9 +299,12 @@ final class CohereV2SpeechModelTests: XCTestCase {
         XCTAssertEqual(provider.lastFinalRoute, .lastPreview)
         XCTAssertEqual(Self.normalize(pasted), words)
 
-        // A recording longer than the model's 35 s window: the stream decodes whole windows while audio arrives,
-        // and Stop finishes that stream. The text must be the one the whole recording gives in one go.
-        let long = Array((0..<40).map { _ in samples }.joined())
+        // A recording longer than the model's 35 s window: live previews decode 15 s windows as the audio closes
+        // them, and Stop at most decodes the open one again. The words must be those the whole recording gives in
+        // one go. The phrase repeats with short pauses, as a long dictation sounds; back to back with no pause at
+        // all, the model loses count of the repeats however the audio is cut.
+        let pause = [Float](repeating: 0, count: 9600)
+        let long = Array((0..<24).map { _ in samples + pause }.joined())
         let longOneShot = try await provider.transcribeFinal(long).text
         XCTAssertEqual(provider.lastFinalRoute, .oneShot)
         end = 0
@@ -287,10 +313,14 @@ final class CohereV2SpeechModelTests: XCTestCase {
             _ = try await provider.transcribeStreaming(Array(long[..<end]))
         }
         let longStreamed = try await provider.transcribeFinal(long).text
+        print("CohereV2 E2E long one-shot: \(longOneShot)")
         print("CohereV2 E2E long streamed: \(longStreamed)")
-        XCTAssertEqual(provider.lastFinalRoute, .finishStream)
+        XCTAssertTrue([.draftedWindow, .lastPreview].contains(provider.lastFinalRoute))
         XCTAssertFalse(longOneShot.isEmpty)
-        XCTAssertEqual(longStreamed, longOneShot)
+        XCTAssertLessThanOrEqual(
+            Self.wordEdits(longStreamed, longOneShot),
+            max(1, Self.normalize(longOneShot).split(separator: " ").count / 50)
+        )
 
         if let extra = environment["FLUIDVOICE_COHERE_V2_EXTRA_AUDIO"], !extra.isEmpty {
             let url = URL(fileURLWithPath: extra)
@@ -299,7 +329,8 @@ final class CohereV2SpeechModelTests: XCTestCase {
             XCTAssertFalse(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
             // The same recording dictated: a preview each 0.8 s, Stop half a second after the last one. Whether Stop
-            // drafts a final or takes the last preview depends on how the recording ends; the words may not.
+            // drafts a final or takes the last preview depends on how the recording ends. Past 15 s the live windows
+            // are shorter than the one-go window, so a word may rarely come out another way.
             let recording = try AudioConverter().resampleAudioFile(url)
             if recording.count <= 560_000 {
                 end = 0
@@ -310,12 +341,31 @@ final class CohereV2SpeechModelTests: XCTestCase {
                 let dictated = try await provider.transcribeFinal(recording).text
                 print("CohereV2 E2E file dictated: \(dictated)")
                 XCTAssertTrue([.draftedWindow, .lastPreview].contains(provider.lastFinalRoute))
-                XCTAssertEqual(Self.normalize(dictated), Self.normalize(text))
+                XCTAssertLessThanOrEqual(
+                    Self.wordEdits(dictated, text),
+                    max(1, Self.normalize(text).split(separator: " ").count / 50)
+                )
             }
         }
         #else
         throw XCTSkip("Cohere Transcribe 2 Nano needs Apple Silicon")
         #endif
+    }
+
+    /// Words inserted, deleted or replaced to turn one text into the other, ignoring case and punctuation.
+    private static func wordEdits(_ lhs: String, _ rhs: String) -> Int {
+        let left = self.normalize(lhs).split(separator: " ")
+        let right = self.normalize(rhs).split(separator: " ")
+        var previous = Array(0...right.count)
+        for (row, word) in left.enumerated() {
+            var current = [row + 1] + Array(repeating: 0, count: right.count)
+            for column in right.indices {
+                let replaced = previous[column] + (word == right[column] ? 0 : 1)
+                current[column + 1] = min(replaced, previous[column + 1] + 1, current[column] + 1)
+            }
+            previous = current
+        }
+        return previous[right.count]
     }
 
     private static func normalize(_ text: String) -> String {

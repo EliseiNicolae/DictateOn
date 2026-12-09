@@ -6,26 +6,38 @@ import FluidAudio
 
 @available(macOS 15.0, *)
 final class CohereV2Provider: TranscriptionProvider {
-    /// What Stop does with the recording.
+    /// What Stop does with the open window of the recording.
     enum FinalRoute: Equatable {
-        /// Takes the last preview as it is: nothing was said after it.
+        /// Takes the open window's last preview as it is: nothing was said after it.
         case lastPreview
-        /// Hands the library's stream the last audio and takes its transcript.
-        case finishStream
-        /// Decodes the one window again with the last preview's tokens as a draft.
+        /// Decodes the open window again with the last preview's tokens as a draft.
         case draftedWindow
         /// Drops any live state and has the library transcribe the whole recording in one go.
         case oneShot
     }
 
-    /// How far live previews have read the recording in progress.
-    enum Live: Equatable {
-        case idle
-        /// The recording fits one window, and previews decode that window here. `tokens` is the last preview as the
-        /// model wrote it: the draft for the next decode of the same audio and more.
-        case window(language: String, sampleCount: Int, tokens: [Int])
-        /// The recording outgrew one window, so the library's stream cuts it into windows.
-        case stream(language: String, sampleCount: Int, committedWindows: Int)
+    /// What live previews have decoded of the recording in progress. The recording is cut into overlapping windows of
+    /// `liveWindowSeconds` with the library's window plan for long audio: each window the audio so far closes is
+    /// decoded once, and previews decode only the open window at the end.
+    struct Live {
+        let language: String
+        /// Samples the last preview read.
+        var sampleCount = 0
+        /// Windows the audio closed, decoded once each, with word times.
+        var closed: [CohereV2WindowTranscript] = []
+        /// Where the open window starts.
+        var openStart = 0
+        /// The open window's last preview, with word times. Its tokens are the draft for the next decode of the same
+        /// start and more audio.
+        var openPreview: CohereV2WindowTranscript?
+        /// Stretches already decoded again where speech went without words, for Stop to reuse.
+        var retries: [CohereV2WindowTranscript] = []
+        /// The recording's sound so far, to tell whether the speaker is talking at its end.
+        var sound = SpeechPauseDetector()
+
+        init(language: String) {
+            self.language = language
+        }
     }
 
     nonisolated deinit {}
@@ -66,13 +78,9 @@ final class CohereV2Provider: TranscriptionProvider {
     private let modelsDirectoryOverride: URL?
     private let languageCode: String
     private var manager: CohereV2AsrManager?
-    /// Samples in the model's one window (35 s); 0 until the model is loaded.
+    /// Samples in the model's longest window (35 s); 0 until the model is loaded.
     private var windowSampleCount: Int = 0
-    private var live: Live = .idle
-    /// The last preview of a recording that fits one window, with its word times.
-    private var lastPreviewWindow: CohereV2WindowTranscript?
-    /// Stretches decoded again by the last Stop.
-    private var lastRepairCount = 0
+    private var live: Live?
     private var lastStreamPartialText: String = ""
     /// The route the last Stop took.
     private(set) var lastFinalRoute: FinalRoute?
@@ -102,45 +110,67 @@ final class CohereV2Provider: TranscriptionProvider {
         return units
     }
 
-    /// The decoder writes one token per call, which is most of the wait after Stop. A recording that fits one window
-    /// already has the last preview's tokens, so the final only checks them in blocks and writes the new ending; when
-    /// nothing was said after that preview, its text is the final and no pass runs at all.
-    /// Past one window the library's stream holds whole decoded windows, and finishing it reuses them; with none
-    /// decoded yet it has nothing to reuse, and handing it the last audio can make it decode one more preview nobody
-    /// sees before the final. Everything else is transcribed in one go.
+    /// Live windows are at most this long. The encoder has 5, 15 and 35 s shapes, and its 35 s pass takes over twice
+    /// as long as its 15 s one; with 15 s windows the open window that Stop decodes stays on the faster shapes however
+    /// long the dictation runs. The library's merge joins the windows by word times, as it does for long audio.
+    nonisolated static let liveWindowSeconds = 15.0
+
+    nonisolated static let liveWindowPlan = LongAudioWindowPlanner.Options(
+        sampleRate: 16_000,
+        maxWindowSeconds: CohereV2Provider.liveWindowSeconds
+    )
+
+    /// While the speaker talks, a window already closes at this length. Closing one makes a preview about 100 ms
+    /// longer, and the preview a pause triggers is the one Stop most often waits for: closing early, mid-speech,
+    /// leaves that preview nothing to close.
+    nonisolated static let talkingWindowSeconds = 13.0
+
+    nonisolated static let talkingWindowPlan = LongAudioWindowPlanner.Options(
+        sampleRate: 16_000,
+        maxWindowSeconds: CohereV2Provider.talkingWindowSeconds
+    )
+
+    /// A stretch decoded again during the recording still serves at Stop when its edges moved at most this much: the
+    /// edges are word times, which shift a little when a window is decoded with more audio.
+    nonisolated static let retryReuseToleranceSamples = 4800
+
+    /// Previews check for skipped speech only in stretches that end this long before the audio does: a stretch still
+    /// open at the end can change with the next words.
+    nonisolated static let settledRetrySeconds = 1.0
+
+    /// The decoder writes one token per call, which is most of the wait after Stop. The open window's last preview
+    /// has its tokens, so the final only checks them in blocks and writes the new ending; when nothing was said after
+    /// that preview, its text is the final and no pass runs at all. Closed windows are already decoded. With no
+    /// preview of this recording, the library transcribes it in one go.
     nonisolated static func finalRoute(
-        live: Live,
+        live: Live?,
         language: String,
         totalSamples: Int,
-        windowSamples: Int,
         nothingSaidAfterPreview: Bool = false
     ) -> FinalRoute {
-        switch live {
-        case .idle:
+        guard let live, live.language == language, live.sampleCount > 0, totalSamples >= live.sampleCount else {
             return .oneShot
-        case let .window(liveLanguage, sampleCount, tokens):
-            let holdsThisRecording = liveLanguage == language && sampleCount > 0 && totalSamples >= sampleCount
-            guard holdsThisRecording, !tokens.isEmpty, totalSamples <= windowSamples else { return .oneShot }
-            return nothingSaidAfterPreview ? .lastPreview : .draftedWindow
-        case let .stream(liveLanguage, sampleCount, committedWindows):
-            let holdsThisRecording = liveLanguage == language && sampleCount > 0 && totalSamples >= sampleCount
-            return holdsThisRecording && committedWindows > 0 ? .finishStream : .oneShot
         }
+        guard let preview = live.openPreview, preview.startSample == live.openStart, !preview.tokens.isEmpty else {
+            return live.closed.isEmpty ? .oneShot : .draftedWindow
+        }
+        return nothingSaidAfterPreview ? .lastPreview : .draftedWindow
     }
 
     /// The stretches of the recording, in samples, that the library decodes again in one round of its long-audio
-    /// repair: two seconds or more with no word where the timing head still heard speech, at most one window long.
-    /// The same test as `CohereV2AsrManager.transcribe`, with its defaults.
+    /// repair: two seconds or more with no word where the timing head of the window holding it still heard speech,
+    /// at most one window long. The same test as `CohereV2AsrManager.transcribe`, with its defaults.
     nonisolated static func retrySpans(
         gaps: [TimedWordMerge.Gap],
-        speechFrameCenters: [Double],
+        speechFrameCenters: [[Double]],
         windowSeconds: Double,
         sampleCount: Int,
         sampleRate: Double = 16_000,
         options: CohereV2AsrManager.Options = CohereV2AsrManager.Options()
     ) -> [Range<Int>] {
         gaps.compactMap { gap in
-            let speechFrames = speechFrameCenters.filter {
+            guard speechFrameCenters.indices.contains(gap.window) else { return nil }
+            let speechFrames = speechFrameCenters[gap.window].filter {
                 $0 >= gap.start + options.retryEdgeSeconds && $0 <= gap.end - options.retryEdgeSeconds
             }
             guard speechFrames.count >= options.retrySpeechFrames else { return nil }
@@ -157,23 +187,15 @@ final class CohereV2Provider: TranscriptionProvider {
         }
     }
 
-    /// Whether the library would decode part of this window again.
-    nonisolated static func heardSpeechWithoutWords(
-        in window: CohereV2WindowTranscript,
-        sampleRate: Int,
-        options: CohereV2AsrManager.Options = CohereV2AsrManager.Options()
-    ) -> Bool {
-        let timed = [Self.timedWindow(window, sampleRate: Double(sampleRate))]
-        let merged = TimedWordMerge.merge(timed, options: options.merge)
-        let spans = Self.retrySpans(
-            gaps: TimedWordMerge.gaps(in: merged, windows: timed, options: options.merge),
-            speechFrameCenters: window.speechFrameCenters,
-            windowSeconds: .infinity,
-            sampleCount: window.endSample,
-            sampleRate: Double(sampleRate),
-            options: options
-        )
-        return !spans.isEmpty
+    /// A stretch decoded earlier whose edges lie within `retryReuseToleranceSamples` of `span`'s.
+    nonisolated static func reusableRetry(
+        for span: Range<Int>,
+        in retries: [CohereV2WindowTranscript]
+    ) -> CohereV2WindowTranscript? {
+        retries.first {
+            abs($0.startSample - span.lowerBound) <= Self.retryReuseToleranceSamples &&
+                abs($0.endSample - span.upperBound) <= Self.retryReuseToleranceSamples
+        }
     }
 
     nonisolated static func timedWindow(_ window: CohereV2WindowTranscript, sampleRate: Double) -> TimedWindow {
@@ -251,72 +273,104 @@ final class CohereV2Provider: TranscriptionProvider {
         let manager = try self.requireManager()
         let language = self.currentLanguageCode()
         // Another language or a shorter buffer is a new recording.
-        switch self.live {
-        case .idle:
-            break
-        case let .window(liveLanguage, sampleCount, _), let .stream(liveLanguage, sampleCount, _):
-            if liveLanguage != language || samples.count < sampleCount {
-                await self.cancelLive(manager: manager)
-            }
+        if let live = self.live,
+           live.language != language || samples.count < max(live.sampleCount, live.sound.sampleCount)
+        {
+            self.forgetLive()
         }
+        var live = self.live ?? Live(language: language)
+        let startedAt = Date()
 
         do {
-            if case .stream = self.live {
-                try await self.appendToStream(samples, language: language, manager: manager)
-            } else if samples.count <= self.windowSampleCount {
-                try await self.previewWindow(samples, language: language, manager: manager)
-            } else {
-                // The recording outgrew one window: the library's stream takes all of it from here on.
-                try await manager.startStream(
-                    language: language,
-                    mode: .verbatim,
-                    partialIntervalSeconds: self.descriptor.streamingPreviewIntervalSeconds
+            live.sound.append(Array(samples[live.sound.sampleCount...]))
+            let talking = !live.sound.endsInPause
+            let closedBefore = live.closed.count
+            let closedAny = try await self.closeWindows(
+                &live,
+                samples: samples,
+                plan: talking ? Self.talkingWindowPlan : Self.liveWindowPlan,
+                manager: manager
+            )
+            // Silent new audio changes nothing, so the last preview stands, as in the library's stream. The stretch
+            // just before the last preview counts as unheard: only a preview made well into the quiet holds the soft
+            // end of the last word, which is what lets Stop take it as the final.
+            let silenceLevel = CohereV2AsrManager.Options().partialSilenceLevel
+            let settledSamples = SpeechPauseDetector.settledFrames * SpeechPauseDetector.frameSamples
+            let unheard = samples[max(0, live.sampleCount - settledSamples)...]
+            var repairsDecoded = 0
+            if closedAny || live.openPreview == nil || unheard.contains(where: { abs($0) >= silenceLevel }) {
+                repairsDecoded = try await self.previewOpenWindow(&live, samples: samples, manager: manager)
+            }
+            self.live = live
+            let elapsed = Date().timeIntervalSince(startedAt)
+            if closedAny || repairsDecoded > 0 || elapsed > 0.2 {
+                DebugLogger.shared.info(
+                    "CohereV2Provider: preview took \(String(format: "%.2f", elapsed))s [audioSeconds=" +
+                        "\(String(format: "%.2f", Double(samples.count) / 16_000)), talking=\(talking), " +
+                        "windowsClosed=\(live.closed.count - closedBefore), repairs=\(repairsDecoded)]",
+                    source: "CohereV2Provider"
                 )
-                self.live = .stream(language: language, sampleCount: 0, committedWindows: 0)
-                try await self.appendToStream(samples, language: language, manager: manager)
             }
         } catch {
             // A failed preview may have dropped audio. Drop the live state so Stop transcribes the whole recording.
-            await self.cancelLive(manager: manager)
+            self.forgetLive()
             throw error
         }
         return ASRTranscriptionResult(text: self.lastStreamPartialText, confidence: self.lastStreamPartialText.isEmpty ? 0 : 1)
     }
 
-    /// A preview of a recording that fits one window: the whole window again, checking the last preview's tokens in
-    /// blocks. Silent new audio changes nothing, so the last preview stands, as in the library's stream. Word times
-    /// come along (a few milliseconds), so Stop can check the preview for skipped speech without decoding it again.
-    private func previewWindow(_ samples: [Float], language: String, manager: CohereV2AsrManager) async throws {
-        var previewed = 0
-        var draft: [Int] = []
-        if case let .window(_, sampleCount, tokens) = self.live {
-            previewed = sampleCount
-            draft = tokens
+    /// Decodes each window the audio so far closes under `plan`, once. The open window's last preview starts where
+    /// the first of them does, so its tokens are that window's draft.
+    private func closeWindows(
+        _ live: inout Live,
+        samples: [Float],
+        plan: LongAudioWindowPlanner.Options = CohereV2Provider.liveWindowPlan,
+        manager: CohereV2AsrManager
+    ) async throws -> Bool {
+        var closedAny = false
+        while let next = LongAudioWindowPlanner.closedWindow(in: samples, from: live.openStart, options: plan) {
+            let window = next.window
+            let draft = live.openPreview?.startSample == window.startSample ? live.openPreview?.tokens ?? [] : []
+            try await live.closed.append(manager.transcribeWindow(
+                samples: Array(samples[window.startSample..<window.endSample]),
+                startSample: window.startSample,
+                language: live.language,
+                mode: .verbatim,
+                draft: draft,
+                timed: true
+            ))
+            live.openStart = next.nextStart
+            live.openPreview = nil
+            closedAny = true
         }
-        // The stretch just before the last preview counts as unheard: only a preview made well into the quiet holds
-        // the soft end of the last word, which is what lets Stop take it as the final.
-        let silenceLevel = CohereV2AsrManager.Options().partialSilenceLevel
-        let settledSamples = SpeechPauseDetector.settledFrames * SpeechPauseDetector.frameSamples
-        guard samples[max(0, previewed - settledSamples)...].contains(where: { abs($0) >= silenceLevel }) else { return }
-        let window = try await manager.transcribeWindow(
-            samples: samples,
-            language: language,
-            mode: .verbatim,
-            draft: draft,
-            timed: true
-        )
-        self.live = .window(language: language, sampleCount: samples.count, tokens: window.tokens)
-        self.lastPreviewWindow = window
-        self.lastStreamPartialText = window.text
+        return closedAny
     }
 
-    private func appendToStream(_ samples: [Float], language: String, manager: CohereV2AsrManager) async throws {
-        guard case let .stream(_, sampleCount, committedWindows) = self.live else { return }
-        let delta = Array(samples.dropFirst(sampleCount))
-        self.live = .stream(language: language, sampleCount: samples.count, committedWindows: committedWindows)
-        guard !delta.isEmpty, let partial = try await manager.appendStream(delta) else { return }
-        self.live = .stream(language: language, sampleCount: samples.count, committedWindows: partial.committedWindows)
-        self.lastStreamPartialText = partial.text
+    /// Decodes the open window again, checking the last preview's tokens in blocks. Word times come along (a few
+    /// milliseconds), so stretches where speech went without words are decoded again now, while the speaker talks,
+    /// and Stop reuses them. The preview text joins the closed windows, the open one and those stretches. Returns how
+    /// many stretches it decoded.
+    private func previewOpenWindow(_ live: inout Live, samples: [Float], manager: CohereV2AsrManager) async throws -> Int {
+        let open = try await manager.transcribeWindow(
+            samples: Array(samples[live.openStart...]),
+            startSample: live.openStart,
+            language: live.language,
+            mode: .verbatim,
+            draft: live.openPreview?.tokens ?? [],
+            timed: true
+        )
+        live.openPreview = open
+        live.sampleCount = samples.count
+        let settledEnd = Double(samples.count) / 16_000 - Self.settledRetrySeconds
+        let preview = try await self.repaired(
+            &live,
+            windows: live.closed + [open],
+            samples: samples,
+            until: settledEnd,
+            manager: manager
+        )
+        self.lastStreamPartialText = preview.text
+        return preview.decoded
     }
 
     func transcribeFinal(_ samples: [Float]) async throws -> ASRTranscriptionResult {
@@ -324,137 +378,149 @@ final class CohereV2Provider: TranscriptionProvider {
         let language = self.currentLanguageCode()
         let startedAt = Date()
         let live = self.live
+        self.forgetLive()
         let shortcutStart = self.stopShortcutStartSample
         self.stopShortcutStartSample = nil
         var nothingSaidAfterPreview = false
         var previewNote = "preview=none"
-        if case let .window(_, sampleCount, _) = live, sampleCount <= samples.count {
+        if let previewed = live?.sampleCount, previewed > 0, previewed <= samples.count {
             let detector = SpeechPauseDetector(samples: samples)
             let checkEnd = Self.speechCheckEnd(sampleCount: samples.count, shortcutStartSample: shortcutStart)
             if let checkEnd {
-                nothingSaidAfterPreview = detector.nothingSaid(afterTranscriptOf: sampleCount, before: checkEnd)
+                nothingSaidAfterPreview = detector.nothingSaid(afterTranscriptOf: previewed, before: checkEnd)
             }
             previewNote = String(
                 format: "previewAge=%.2fs, shortcutAt=%@, speechLevel=%.4f, room=%.4f, loudAfterPreview=%@",
-                Double(samples.count - sampleCount) / 16_000,
+                Double(samples.count - previewed) / 16_000,
                 shortcutStart.map { String(format: "-%.2fs", Double(samples.count - $0) / 16_000) } ?? "none",
                 detector.speechLevel ?? -1,
                 detector.backgroundLevel ?? -1,
-                detector.loudRuns(afterTranscriptOf: sampleCount)
+                detector.loudRuns(afterTranscriptOf: previewed)
             )
         }
         var route = Self.finalRoute(
             live: live,
             language: language,
             totalSamples: samples.count,
-            windowSamples: self.windowSampleCount,
             nothingSaidAfterPreview: nothingSaidAfterPreview
         )
-        var text: String?
-        self.lastRepairCount = 0
-
-        switch (route, live) {
-        case (.lastPreview, .window):
-            let preview = self.lastPreviewWindow
-            let previewText = self.lastStreamPartialText
-            self.forgetLive()
-            if let preview {
-                text = try await self.repaired(preview, samples: samples, language: language, manager: manager)
-            } else {
-                text = previewText
-            }
-        case let (.finishStream, .stream(_, sampleCount, _)):
-            let remaining = Array(samples.dropFirst(sampleCount))
-            self.forgetLive()
-            if !remaining.isEmpty {
-                _ = try await manager.appendStream(remaining)
-            }
-            text = try await manager.finishStream().text
-        case let (.draftedWindow, .window(_, _, tokens)):
-            self.forgetLive()
-            text = try await self.draftedFinal(samples, draft: tokens, language: language, manager: manager)
-        default:
-            break
+        var final: (text: String, windows: Int, decoded: Int, reused: Int)?
+        if route != .oneShot, var live {
+            final = try await self.liveFinal(&live, route: &route, samples: samples, manager: manager)
         }
-        if text == nil {
+        if final == nil {
             route = .oneShot
-            await self.cancelLive(manager: manager)
-            text = try await manager.transcribe(audioSamples: samples, language: language).text
+            let text = try await manager.transcribe(audioSamples: samples, language: language).text
+            final = (text, 0, 0, 0)
         }
         self.lastFinalRoute = route
-        let finalText = text ?? ""
+        let finalText = final?.text ?? ""
 
         let elapsed = Date().timeIntervalSince(startedAt)
         let audioSeconds = Double(samples.count) / 16_000.0
         let rtf = audioSeconds > 0 ? elapsed / audioSeconds : 0
         DebugLogger.shared.info(
             "CohereV2Provider: final transcription finished in \(String(format: "%.2f", elapsed))s " +
-                "[model=\(self.descriptor.modelID), lang=\(language), route=\(route), repairs=\(self.lastRepairCount), \(previewNote), " +
+                "[model=\(self.descriptor.modelID), lang=\(language), route=\(route), windows=\(final?.windows ?? 0), " +
+                "repairs=\(final?.decoded ?? 0), repairsReused=\(final?.reused ?? 0), \(previewNote), " +
                 "audioSeconds=\(String(format: "%.2f", audioSeconds)), rtf=\(String(format: "%.2fx", rtf)), chars=\(finalText.count)]",
             source: "CohereV2Provider"
         )
         return ASRTranscriptionResult(text: finalText, confidence: finalText.isEmpty ? 0 : 1)
     }
 
-    /// The final of a recording that fits one window, from the last preview's tokens. Returns nil when the library
-    /// has to transcribe the recording itself: the decoder ran out of room or the drafted decode failed.
-    private func draftedFinal(
-        _ samples: [Float], draft: [Int], language: String, manager: CohereV2AsrManager
-    ) async throws -> String? {
+    /// The final from what live previews decoded: windows the last audio closes are decoded, then the open window is
+    /// taken from its last preview or decoded again from that preview's tokens, and the stretches where speech went
+    /// without words are repaired, reusing those decoded during the recording. Returns nil when the library has to
+    /// transcribe the recording itself: the decoder ran out of room or a decode failed.
+    private func liveFinal(
+        _ live: inout Live, route: inout FinalRoute, samples: [Float], manager: CohereV2AsrManager
+    ) async throws -> (text: String, windows: Int, decoded: Int, reused: Int)? {
         do {
-            let window = try await manager.transcribeWindow(
-                samples: samples,
-                language: language,
-                mode: .verbatim,
-                draft: draft,
-                timed: true
-            )
-            guard !window.capped else { return nil }
-            return try await self.repaired(window, samples: samples, language: language, manager: manager)
+            if try await self.closeWindows(&live, samples: samples, manager: manager) {
+                route = .draftedWindow
+            }
+            let open: CohereV2WindowTranscript
+            if route == .lastPreview, let preview = live.openPreview {
+                open = preview
+            } else {
+                route = .draftedWindow
+                open = try await manager.transcribeWindow(
+                    samples: Array(samples[live.openStart...]),
+                    startSample: live.openStart,
+                    language: live.language,
+                    mode: .verbatim,
+                    draft: live.openPreview?.tokens ?? [],
+                    timed: true
+                )
+                guard !open.capped else { return nil }
+            }
+            let windows = live.closed + [open]
+            let repaired = try await self.repaired(&live, windows: windows, samples: samples, until: .infinity, manager: manager)
+            return (repaired.text, windows.count, repaired.decoded, repaired.reused)
         } catch {
             if Task.isCancelled || error is CancellationError {
                 throw error
             }
             DebugLogger.shared.warning(
-                "CohereV2Provider: drafted final failed (\(error.localizedDescription)); transcribing in one go",
+                "CohereV2Provider: final from live previews failed (\(error.localizedDescription)); transcribing in one go",
                 source: "CohereV2Provider"
             )
             return nil
         }
     }
 
-    /// The library's long-audio repair for a recording of one window, from that window already decoded: the
-    /// stretches where speech went without words are decoded again on their own, for up to `retryRounds` rounds, and
-    /// their words merged in by time. The same steps as `CohereV2AsrManager.transcribe`, without decoding the window
-    /// itself a second time.
+    /// The library's long-audio repair over windows already decoded: the stretches where speech went without words
+    /// are decoded again on their own, for up to `retryRounds` rounds, and their words merged in by time. The same
+    /// steps as `CohereV2AsrManager.transcribe`, without decoding the windows a second time, and reusing stretches the
+    /// recording already decoded. Only stretches ending by `limit` seconds are checked.
     private func repaired(
-        _ window: CohereV2WindowTranscript, samples: [Float], language: String, manager: CohereV2AsrManager
-    ) async throws -> String {
+        _ live: inout Live,
+        windows: [CohereV2WindowTranscript],
+        samples: [Float],
+        until limit: Double,
+        manager: CohereV2AsrManager
+    ) async throws -> (text: String, decoded: Int, reused: Int) {
         let options = CohereV2AsrManager.Options()
         let sampleRate = 16_000.0
-        let timed = [Self.timedWindow(window, sampleRate: sampleRate)]
+        let timed = windows.map { Self.timedWindow($0, sampleRate: sampleRate) }
         var retries: [CohereV2WindowTranscript] = []
         var tried = Set<[Double]>()
+        var decoded = 0
+        var reused = 0
         var merged = TimedWordMerge.merge(timed, options: options.merge)
         for _ in 0..<options.retryRounds {
             let gaps = TimedWordMerge.gaps(in: merged, windows: timed, options: options.merge)
-                .filter { !tried.contains([$0.start, $0.end]) }
+                .filter { !tried.contains([$0.start, $0.end]) && $0.end <= limit }
             gaps.forEach { tried.insert([$0.start, $0.end]) }
             let spans = Self.retrySpans(
                 gaps: gaps,
-                speechFrameCenters: window.speechFrameCenters,
+                speechFrameCenters: windows.map(\.speechFrameCenters),
                 windowSeconds: Double(self.windowSampleCount) / sampleRate,
                 sampleCount: samples.count,
                 sampleRate: sampleRate,
                 options: options
             )
             for span in spans {
-                try await retries.append(manager.transcribeWindow(
+                if let earlier = Self.reusableRetry(for: span, in: live.retries) {
+                    reused += 1
+                    let alreadyIn = retries.contains {
+                        $0.startSample == earlier.startSample && $0.endSample == earlier.endSample
+                    }
+                    if !alreadyIn {
+                        retries.append(earlier)
+                    }
+                    continue
+                }
+                let retry = try await manager.transcribeWindow(
                     samples: Array(samples[span]),
                     startSample: span.lowerBound,
-                    language: language,
+                    language: live.language,
                     mode: .verbatim
-                ))
+                )
+                decoded += 1
+                retries.append(retry)
+                live.retries.append(retry)
             }
             retries.sort { $0.startSample < $1.startSample }
             merged = TimedWordMerge.merge(
@@ -463,13 +529,13 @@ final class CohereV2Provider: TranscriptionProvider {
                 options: options.merge
             )
         }
-        self.lastRepairCount = retries.count
-        return retries.isEmpty ? window.text : merged.text
+        let text = windows.count == 1 && retries.isEmpty ? windows[0].text : merged.text
+        return (text, decoded, reused)
     }
 
     func transcribeDictionaryTraining(_ samples: [Float]) async throws -> ASRTranscriptionResult {
         let manager = try self.requireManager()
-        await self.cancelLive(manager: manager)
+        self.forgetLive()
         let language = self.currentLanguageCode()
         let transcription = try await manager.transcribe(audioSamples: samples, language: language)
         return ASRTranscriptionResult(text: transcription.text, confidence: transcription.text.isEmpty ? 0 : 1)
@@ -477,7 +543,7 @@ final class CohereV2Provider: TranscriptionProvider {
 
     func transcribeWithWordTimings(_ samples: [Float]) async throws -> (result: ASRTranscriptionResult, words: [ASRWordTiming]) {
         let manager = try self.requireManager()
-        await self.cancelLive(manager: manager)
+        self.forgetLive()
         let language = self.currentLanguageCode()
         let transcription = try await manager.transcribe(audioSamples: samples, language: language)
         let result = ASRTranscriptionResult(text: transcription.text, confidence: transcription.text.isEmpty ? 0 : 1)
@@ -487,7 +553,7 @@ final class CohereV2Provider: TranscriptionProvider {
 
     func transcribeFile(at fileURL: URL) async throws -> ASRTranscriptionResult {
         let manager = try self.requireManager()
-        await self.cancelLive(manager: manager)
+        self.forgetLive()
         let language = self.currentLanguageCode()
         let startedAt = Date()
         let transcription = try await manager.transcribe(audioFileAt: fileURL, language: language)
@@ -501,11 +567,7 @@ final class CohereV2Provider: TranscriptionProvider {
     }
 
     func cancelStreamingSession() async {
-        guard let manager = self.manager else {
-            self.forgetLive()
-            return
-        }
-        await self.cancelLive(manager: manager)
+        self.forgetLive()
     }
 
     func modelsExistOnDisk() -> Bool {
@@ -517,7 +579,6 @@ final class CohereV2Provider: TranscriptionProvider {
         self.isReady = false
         self.forgetLive()
         if let manager = self.manager {
-            await manager.cancelStream()
             await manager.unload()
         }
         self.manager = nil
@@ -529,18 +590,9 @@ final class CohereV2Provider: TranscriptionProvider {
         }.value
     }
 
-    /// Ends the library's stream if one is open and forgets the recording in progress.
-    private func cancelLive(manager: CohereV2AsrManager) async {
-        if case .stream = self.live {
-            await manager.cancelStream()
-        }
-        self.forgetLive()
-    }
-
-    /// Clears what this provider remembers of the recording in progress; the library's stream is ended separately.
+    /// Clears what this provider remembers of the recording in progress.
     private func forgetLive() {
-        self.live = .idle
-        self.lastPreviewWindow = nil
+        self.live = nil
         self.lastStreamPartialText = ""
     }
 

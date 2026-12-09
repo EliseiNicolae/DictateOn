@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import os
 
 /// Reads the focused element back after a paste to learn whether the text
 /// landed. `notLanded` requires an unchanged caret plus an unchanged readable
@@ -40,22 +41,47 @@ enum PasteVerifier {
     /// Value reads are skipped above this size; count and caret still work.
     private nonisolated static let maxReadableCharacters = 60_000
 
+    /// The baseline before a paste. Apps known to hold no text control to read are not searched again: see
+    /// `UnreadableTargetMemory`.
     nonisolated static func captureForDelivery() async -> Snapshot? {
-        await Task.detached(priority: .utility) { Self.capture() }.value
+        await Task.detached(priority: .utility) { Self.capture(skippingKnownUnreadable: true) }.value
     }
 
-    nonisolated static func capture() -> Snapshot? {
+    /// Apps whose focused window holds no text control to read, so the search below finds nothing there.
+    private nonisolated static let unreadableTargets = OSAllocatedUnfairLock(initialState: UnreadableTargetMemory())
+
+    nonisolated static func capture(skippingKnownUnreadable: Bool = false) -> Snapshot? {
         guard AXIsProcessTrusted() else { return nil }
         let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let app = frontmostPID.map { AXUIElementCreateApplication($0) }
         let system = AXUIElementCreateSystemWide()
         let focused = self.element(system, kAXFocusedUIElementAttribute as CFString)
-        if let focused, self.eligibleTextElement(focused) {
+        let focusedRole = focused.flatMap { self.string($0, kAXRoleAttribute as CFString) }
+        if let focused, self.eligibleTextElement(focused, role: focusedRole) {
             var pid: pid_t = 0
             if AXUIElementGetPid(focused, &pid) == .success, pid == frontmostPID {
                 return self.snapshot(focused)
             }
         }
+        let target = skippingKnownUnreadable
+            ? frontmostPID.map { UnreadableTargetMemory.Target(pid: $0, focusedRole: focusedRole ?? "none") }
+            : nil
+        let now = ProcessInfo.processInfo.systemUptime
+        if let target, !self.unreadableTargets.withLock({ $0.shouldSearch(target, now: now) }) {
+            return nil
+        }
+        let found = self.searchFocusedTextElement(focused: focused, app: app, frontmostPID: frontmostPID)
+        if let target {
+            self.unreadableTargets.withLock { $0.record(target, found: found != nil, now: now) }
+        }
+        return found.flatMap { self.snapshot($0) }
+    }
+
+    /// A bounded search for the focused text control when the focused element is not one itself: web editors
+    /// report a container and mark the control inside it focused.
+    private nonisolated static func searchFocusedTextElement(
+        focused: AXUIElement?, app: AXUIElement?, frontmostPID: pid_t?
+    ) -> AXUIElement? {
         let appFocused = app.flatMap { self.element($0, kAXFocusedUIElementAttribute as CFString) }
         let window = app.flatMap { self.element($0, kAXFocusedWindowAttribute as CFString) }
         let windowFocused = window.flatMap { self.element($0, kAXFocusedUIElementAttribute as CFString) }
@@ -64,7 +90,7 @@ enum PasteVerifier {
             return AXUIElementGetPid(element, &pid) == .success && pid == frontmostPID
         }
         let deadline = ProcessInfo.processInfo.systemUptime + 0.1
-        guard let element = PasteVerificationTargetSearch.find(
+        return PasteVerificationTargetSearch.find(
             roots: roots,
             isText: { self.eligibleTextElement($0) },
             isFocused: { self.number($0, kAXFocusedAttribute as CFString) == 1 },
@@ -79,12 +105,15 @@ enum PasteVerifier {
                 return values as? [AXUIElement] ?? []
             },
             shouldContinue: { ProcessInfo.processInfo.systemUptime < deadline }
-        ) else { return nil }
-        return self.snapshot(element)
+        )
     }
 
     private nonisolated static func eligibleTextElement(_ element: AXUIElement) -> Bool {
-        self.isTextRole(self.string(element, kAXRoleAttribute as CFString) ?? "") &&
+        self.eligibleTextElement(element, role: self.string(element, kAXRoleAttribute as CFString))
+    }
+
+    private nonisolated static func eligibleTextElement(_ element: AXUIElement, role: String?) -> Bool {
+        self.isTextRole(role ?? "") &&
             self.string(element, kAXSubroleAttribute as CFString) != kAXSecureTextFieldSubrole as String
     }
 
@@ -256,6 +285,36 @@ enum PasteVerifier {
         var range = CFRange()
         guard AXValueGetValue(unsafeBitCast(ref, to: AXValue.self), .cfRange, &range) else { return nil }
         return range
+    }
+}
+
+/// Apps that draw their own UI (Zed, GPU terminals, remote desktops) report their window as the focused element and
+/// hold no text control to read, so the search before each paste finds nothing and only delays it: up to 130 ms when
+/// the app is slow to answer. After two searches in a row find nothing for the same process and focused role, that
+/// pair is not searched again for ten minutes; then one search checks again. Without a baseline the paste is not
+/// verified, which is what those apps get anyway.
+nonisolated struct UnreadableTargetMemory {
+    struct Target: Hashable {
+        let pid: pid_t
+        let focusedRole: String
+    }
+
+    static let missesBeforeSkipping = 2
+    static let searchAgainAfter: TimeInterval = 600
+
+    private var misses: [Target: (count: Int, lastSearch: TimeInterval)] = [:]
+
+    func shouldSearch(_ target: Target, now: TimeInterval) -> Bool {
+        guard let entry = self.misses[target], entry.count >= Self.missesBeforeSkipping else { return true }
+        return now - entry.lastSearch >= Self.searchAgainAfter
+    }
+
+    mutating func record(_ target: Target, found: Bool, now: TimeInterval) {
+        guard !found else {
+            self.misses[target] = nil
+            return
+        }
+        self.misses[target] = ((self.misses[target]?.count ?? 0) + 1, now)
     }
 }
 

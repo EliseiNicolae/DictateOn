@@ -128,6 +128,29 @@ enum PasteRecoveryPolicyTests {
         precondition(!PasteVerifier.isTextRole("AXGroup"))
         precondition(!PasteVerifier.isTextRole("AXSecureTextField"))
 
+        // An app whose window holds no text control to read is not searched before every paste.
+        var memory = UnreadableTargetMemory()
+        let selfDrawn = UnreadableTargetMemory.Target(pid: 42, focusedRole: "AXWindow")
+        precondition(memory.shouldSearch(selfDrawn, now: 0))
+        memory.record(selfDrawn, found: false, now: 0)
+        precondition(memory.shouldSearch(selfDrawn, now: 1), "One miss may be a slow moment")
+        memory.record(selfDrawn, found: false, now: 1)
+        precondition(!memory.shouldSearch(selfDrawn, now: 2), "Two misses in a row: the search is skipped")
+        precondition(memory.shouldSearch(.init(pid: 42, focusedRole: "AXWebArea"), now: 2), "Another focused role is searched")
+        precondition(memory.shouldSearch(.init(pid: 43, focusedRole: "AXWindow"), now: 2), "Another process is searched")
+        let later = 1 + UnreadableTargetMemory.searchAgainAfter
+        precondition(memory.shouldSearch(selfDrawn, now: later), "After a while one search checks again")
+        memory.record(selfDrawn, found: false, now: later)
+        precondition(!memory.shouldSearch(selfDrawn, now: later + 1), "Still nothing: skipped for another while")
+        memory.record(selfDrawn, found: true, now: later + 2)
+        precondition(memory.shouldSearch(selfDrawn, now: later + 3), "Once something is found the app is searched again")
+        var flaky = UnreadableTargetMemory()
+        flaky.record(selfDrawn, found: false, now: 0)
+        flaky.record(selfDrawn, found: true, now: 1)
+        flaky.record(selfDrawn, found: false, now: 2)
+        precondition(flaky.shouldSearch(selfDrawn, now: 3), "Misses that are not in a row never skip the search")
+        print("PASS: apps with nothing to read are searched again only after a while; others are always searched")
+
         var recoveries: [PasteRecoveryEvidence.Recovery] = []
         let evidence = PasteRecoveryEvidence { recoveries.append($0) }
         evidence.verified(.unknown(reason: "baseline_unavailable"))
