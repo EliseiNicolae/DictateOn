@@ -2125,6 +2125,7 @@ final class ASRService: ObservableObject {
     private let streamingTaskLifecycle = StreamingTaskLifecycle()
     private var streamingWorkState = StreamingTranscriptionWorkState()
     private var streamingSchedulingSessionID: Int?
+    private var speechPauseWatchTask: Task<Void, Never>?
     private let recordingBufferHandoffGate = RecordingBufferHandoffGate()
     private var timedOutStreamingHandoff: (sessionID: Int, token: RecordingBufferHandoffGate.Token)?
     private var resetProviderAfterStreamingRecovery = false
@@ -3530,6 +3531,7 @@ final class ASRService: ObservableObject {
         self.retainCorrectionRecording(nil)
         let stopStartedAt = Date().timeIntervalSince1970
         let traceStartedAt = ProcessInfo.processInfo.systemUptime
+        let shortcutPressStart = StopShortcutTiming.pressStart(before: traceStartedAt)
         var tracePreviousAt = traceStartedAt
         func traceStop(_ phase: String) {
             let now = ProcessInfo.processInfo.systemUptime
@@ -3807,6 +3809,9 @@ final class ASRService: ObservableObject {
                     }
                 }
                 defer { delayedFinalStatusTask.cancel() }
+                provider.noteStopShortcutPressed(atSample: shortcutPressStart.map {
+                    StopShortcutTiming.sample(atUptime: $0, recordingEndedAt: traceStartedAt, sampleCount: capturedPCM.count)
+                })
                 result = try await self.transcriptionExecutor.run(benchmarkSessionID: self.benchmarkSessionID) { [provider] in
                     // The executor closure inherits main-actor isolation, so inference
                     // and every await hop would otherwise run on or wait for the main
@@ -7052,6 +7057,70 @@ final class ASRService: ObservableObject {
             source: "ASRService"
         )
         self.scheduleNextStreamingChunk(sessionID: self.benchmarkSessionID, delayNanoseconds: 0)
+        self.startSpeechPauseWatch(sessionID: self.benchmarkSessionID)
+    }
+
+    /// The shortcut that stops the recording went down; the recording stops when it comes back up. For providers whose
+    /// preview can serve as the final text, previews now, so the final has little or nothing left to do at Stop.
+    func stopShortcutPressed() {
+        let sessionID = self.benchmarkSessionID
+        guard self.isRunning,
+              self.streamingSchedulingSessionID == sessionID,
+              self.transcriptionProvider.previewsWhenSpeakerPauses,
+              !self.isDictationMuted,
+              self.audioBuffer.count >= self.minimumStreamingPreviewSamples,
+              self.streamingTaskLifecycle.hasScheduledIdleWork,
+              !self.streamingTaskLifecycle.hasActiveWork
+        else { return }
+        DebugLogger.shared.info(
+            "Stop shortcut pressed at \(String(format: "%.2f", Double(self.audioBuffer.count) / 16_000))s: previewing now",
+            source: "ASRService"
+        )
+        _ = self.streamingTaskLifecycle.cancelScheduler()
+        self.scheduleNextStreamingChunk(sessionID: sessionID, delayNanoseconds: 0)
+    }
+
+    /// For providers whose preview can serve as the final text: previews as soon as the speaker pauses instead of
+    /// waiting out the interval, so the text is ready if Stop comes next. Nothing is delivered before Stop.
+    private func startSpeechPauseWatch(sessionID: Int) {
+        self.speechPauseWatchTask?.cancel()
+        self.speechPauseWatchTask = nil
+        guard self.transcriptionProvider.previewsWhenSpeakerPauses else { return }
+        self.speechPauseWatchTask = Task { @MainActor [weak self] in
+            var detector = SpeechPauseDetector()
+            var requestedAt = 0
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(nanoseconds: 40_000_000)
+                } catch {
+                    return
+                }
+                guard let self, self.isRunning, self.streamingSchedulingSessionID == sessionID else { return }
+                let count = self.audioBuffer.count
+                // A shorter buffer is another recording.
+                guard count >= detector.sampleCount else { return }
+                detector.append(self.audioBuffer.getRange(startingAt: detector.sampleCount, count: count - detector.sampleCount))
+                // One early preview per pause: none while the last preview, or the one already asked for, holds
+                // everything said.
+                guard count >= self.minimumStreamingPreviewSamples,
+                      !self.isDictationMuted,
+                      self.streamingTaskLifecycle.hasScheduledIdleWork,
+                      !self.streamingTaskLifecycle.hasActiveWork,
+                      detector.endsInPause,
+                      !detector.nothingSaid(
+                          afterTranscriptOf: max(self.lastProcessedSampleCount, requestedAt),
+                          ignoringKeyClick: false
+                      )
+                else { continue }
+                requestedAt = count
+                DebugLogger.shared.info(
+                    "Speaker paused at \(String(format: "%.2f", Double(count) / 16_000))s: previewing now",
+                    source: "ASRService"
+                )
+                _ = self.streamingTaskLifecycle.cancelScheduler()
+                self.scheduleNextStreamingChunk(sessionID: sessionID, delayNanoseconds: 0)
+            }
+        }
     }
 
     private func scheduleNextStreamingChunk(sessionID: Int, delayNanoseconds: UInt64) {
@@ -7779,6 +7848,8 @@ private extension ASRService {
         if self.streamingSchedulingSessionID == sessionID {
             self.streamingSchedulingSessionID = nil
         }
+        self.speechPauseWatchTask?.cancel()
+        self.speechPauseWatchTask = nil
         let cancelled = self.streamingTaskLifecycle.cancelScheduler()
         self.benchmarkLog(
             "streaming_scheduler_cancel session=\(sessionID) hadIdleTask=\(cancelled) " +

@@ -127,6 +127,7 @@
 		C0DE63700000000000000002 /* WhisperLanguageSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE63700000000000000001 /* WhisperLanguageSelectionTests.swift */; };
 		C02E2E00000000000000A001 /* CohereV2SpeechModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02E2E00000000000000A002 /* CohereV2SpeechModelTests.swift */; };
 		C02E2E00000000000000B001 /* OfferedSpeechModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02E2E00000000000000B002 /* OfferedSpeechModelsTests.swift */; };
+		C02E2E00000000000000C001 /* SpeechPauseDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02E2E00000000000000C002 /* SpeechPauseDetectorTests.swift */; };
 		C0DE63800000000000000002 /* AppleSpeechLocaleSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE63800000000000000001 /* AppleSpeechLocaleSelectionTests.swift */; };
 		CACEC0010000000000000002 /* KeychainServiceCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CACEC0010000000000000001 /* KeychainServiceCacheTests.swift */; };
 		FEED67600000000000000002 /* PasteDeliveryCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED67600000000000000001 /* PasteDeliveryCoordinatorTests.swift */; };
@@ -292,6 +293,7 @@
 		C0DE63700000000000000001 /* WhisperLanguageSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperLanguageSelectionTests.swift; sourceTree = "<group>"; };
 		C02E2E00000000000000A002 /* CohereV2SpeechModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CohereV2SpeechModelTests.swift; sourceTree = "<group>"; };
 		C02E2E00000000000000B002 /* OfferedSpeechModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfferedSpeechModelsTests.swift; sourceTree = "<group>"; };
+		C02E2E00000000000000C002 /* SpeechPauseDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPauseDetectorTests.swift; sourceTree = "<group>"; };
 		C0DE63800000000000000001 /* AppleSpeechLocaleSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechLocaleSelectionTests.swift; sourceTree = "<group>"; };
 		CACEC0010000000000000001 /* KeychainServiceCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainServiceCacheTests.swift; sourceTree = "<group>"; };
 		FEED67600000000000000001 /* PasteDeliveryCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteDeliveryCoordinatorTests.swift; sourceTree = "<group>"; };
@@ -572,6 +574,7 @@
 				C0DE63700000000000000001 /* WhisperLanguageSelectionTests.swift */,
 				C02E2E00000000000000A002 /* CohereV2SpeechModelTests.swift */,
 				C02E2E00000000000000B002 /* OfferedSpeechModelsTests.swift */,
+				C02E2E00000000000000C002 /* SpeechPauseDetectorTests.swift */,
 				C0DE63800000000000000001 /* AppleSpeechLocaleSelectionTests.swift */,
 				CACEC0010000000000000001 /* KeychainServiceCacheTests.swift */,
 				0B05F11E000000000000A001 /* SupportedFileExtensionsTests.swift */,
@@ -987,6 +990,7 @@
 				C0DE63700000000000000002 /* WhisperLanguageSelectionTests.swift in Sources */,
 				C02E2E00000000000000A001 /* CohereV2SpeechModelTests.swift in Sources */,
 				C02E2E00000000000000B001 /* OfferedSpeechModelsTests.swift in Sources */,
+				C02E2E00000000000000C001 /* SpeechPauseDetectorTests.swift in Sources */,
 				C0DE63800000000000000002 /* AppleSpeechLocaleSelectionTests.swift in Sources */,
 				CACEC0010000000000000002 /* KeychainServiceCacheTests.swift in Sources */,
 				0B05F11E000000000000A002 /* SupportedFileExtensionsTests.swift in Sources */,

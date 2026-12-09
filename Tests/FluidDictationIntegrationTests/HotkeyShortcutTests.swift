@@ -275,7 +275,7 @@ final class HotkeyShortcutTests: XCTestCase {
     }
 
     @MainActor
-    func testPrimaryToggleKeyboardStartsAndStopsOnlyOnOwnedRelease() async throws {
+    func testPrimaryToggleKeyboardStartsOnOwnedReleaseAndStopsOnPress() async throws {
         let asr = ASRService()
         defer { asr.isRunning = false }
         var starts = 0
@@ -319,18 +319,29 @@ final class HotkeyShortcutTests: XCTestCase {
         for _ in 0..<10 {
             await Task.yield()
         }
-        XCTAssertEqual(stops, 0, "The stop toggle must also wait for release")
-        XCTAssertNil(manager.handleKeyEvent(type: .keyUp, event: up))
+        XCTAssertEqual(stops, 1, "The press stops a dictation without waiting for the release")
+        down.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+        XCTAssertNil(manager.handleKeyEvent(type: .keyDown, event: down))
+        XCTAssertNil(manager.handleKeyEvent(type: .keyUp, event: up), "The release of the stopping press stays owned")
         for _ in 0..<10 {
             await Task.yield()
         }
-        XCTAssertEqual(starts, 1)
-        XCTAssertEqual(stops, 1)
+        XCTAssertEqual(starts, 1, "The release of the stopping press must not start a new dictation")
+        XCTAssertEqual(stops, 1, "Auto-repeat and the release must not toggle again")
         XCTAssertTrue(manager.handleKeyEvent(type: .keyUp, event: up) != nil)
         for _ in 0..<10 {
             await Task.yield()
         }
         XCTAssertEqual(stops, 1, "Duplicate releases must not toggle again")
+
+        down.setIntegerValueField(.keyboardEventAutorepeat, value: 0)
+        XCTAssertNil(manager.handleKeyEvent(type: .keyDown, event: down))
+        XCTAssertNil(manager.handleKeyEvent(type: .keyUp, event: up))
+        for _ in 0..<10 {
+            await Task.yield()
+        }
+        XCTAssertEqual(starts, 2, "The next press and release starts again")
+        XCTAssertEqual(stops, 1)
     }
 
     @MainActor

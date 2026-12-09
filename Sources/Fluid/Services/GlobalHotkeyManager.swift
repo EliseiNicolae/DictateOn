@@ -251,6 +251,8 @@ private final nonisolated class HotkeyState: @unchecked Sendable {
     var automaticPressWasTargetActive: [HotkeyHoldModeType: Bool] = [:]
     var automaticPressStartedTypes: Set<HotkeyHoldModeType> = []
     var activePrimaryShortcutPress: ActivePrimaryShortcutPress?
+    /// The active press stopped a dictation when it went down; its release does nothing.
+    var primaryPressStoppedDictation = false
     var consumedPasteMouseButton: Int?
 
     func withLock<T>(_ block: () -> T) -> T {
@@ -1261,6 +1263,8 @@ final class GlobalHotkeyManager: NSObject {
             return Unmanaged.passUnretained(event)
         }
 
+        self.noteModifierChange(type: type, event: event)
+
         if self.handleHoldToMute(type: type, event: event, proxy: proxy) {
             return nil
         }
@@ -1487,6 +1491,7 @@ final class GlobalHotkeyManager: NSObject {
             if let shortcut = self.primaryShortcuts.first(where: { $0.matchesRecordingShortcut(keyCode: keyCode, modifiers: eventModifiers) }) {
                 guard !isAutorepeat else { return nil }
                 guard self.beginPrimaryShortcutPress(.keyboard(shortcut)) else { return nil }
+                self.notePrimaryShortcutDown()
                 self.handlePrimaryDictationTriggerDown()
                 return nil
             }
@@ -1788,7 +1793,7 @@ final class GlobalHotkeyManager: NSObject {
                 }
             }
         case .toggle:
-            break // The owning keyboard/mouse release toggles; repeats do not.
+            self.handlePrimaryTogglePress()
         }
     }
 
@@ -1802,6 +1807,7 @@ final class GlobalHotkeyManager: NSObject {
             self.isKeyPressed = false
             self.handleAutomaticKeyRelease(for: .transcription, label: "Transcription")
         case .toggle:
+            guard !self.takePrimaryPressStoppedDictation() else { return }
             if self.asrService.isRunningOrStarting {
                 let isSameMode = self.isDictateRecordingProvider?() ?? false
                 DebugLogger.shared.debug(
@@ -2251,6 +2257,7 @@ final class GlobalHotkeyManager: NSObject {
 
         if let shortcut = self.primaryShortcuts.first(where: { $0.matchesMouse(button: mouseButton, modifiers: eventModifiers) }) {
             guard self.beginPrimaryShortcutPress(.mouse(shortcut)) else { return false }
+            self.notePrimaryShortcutDown()
             self.handlePrimaryDictationTriggerDown()
             return true
         }
@@ -2662,6 +2669,7 @@ private extension GlobalHotkeyManager {
                 return false
             }
             self.state.activePrimaryShortcutPress = press
+            self.state.primaryPressStoppedDictation = false
             return true
         }
     }
@@ -2898,5 +2906,45 @@ extension GlobalHotkeyManager {
             self.meetingRecordingCallback?()
         }
         return true
+    }
+}
+
+extension GlobalHotkeyManager {
+    private func noteModifierChange(type: CGEventType, event: CGEvent) {
+        guard type == .flagsChanged else { return }
+        StopShortcutTiming.note(flags: event.flags, at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func notePrimaryShortcutDown() {
+        StopShortcutTiming.noteShortcutDown(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// Toggle mode. Starting, and switching from another mode, wait for the owning release; repeats never toggle.
+    /// Stopping a dictation from the keyboard does not wait: the press stops it, so the text arrives without the time
+    /// the key is held, and the release that follows does nothing. A mouse release still stops it, and the recording
+    /// gets ready for that while the button is held.
+    private func handlePrimaryTogglePress() {
+        guard self.asrService.isRunningOrStarting, self.isDictateRecordingProvider?() ?? false,
+              let press = self.activePrimaryShortcutPress
+        else { return }
+        guard press.keyboardKeyCode != nil else {
+            self.asrService.stopShortcutPressed()
+            return
+        }
+        self.state.withLock { self.state.primaryPressStoppedDictation = true }
+        DebugLogger.shared.info(
+            "Hotkey route | pressed=dictate | active=dictate | asrRunning=true | action=stop-on-press",
+            source: "GlobalHotkeyManager"
+        )
+        self.triggerDictationMode(shortcut: press.shortcut)
+    }
+
+    /// Takes whether the press now ending already stopped a dictation when it went down.
+    private func takePrimaryPressStoppedDictation() -> Bool {
+        self.state.withLock {
+            let stopped = self.state.primaryPressStoppedDictation
+            self.state.primaryPressStoppedDictation = false
+            return stopped
+        }
     }
 }

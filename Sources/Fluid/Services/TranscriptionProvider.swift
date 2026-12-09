@@ -192,6 +192,14 @@ protocol TranscriptionProvider {
 
     /// Whether cancellation should discard an incomplete app-managed model cache.
     var shouldClearCacheAfterCancellation: Bool { get }
+
+    /// Whether a preview made while the speaker pauses can serve as the final text. The app then previews as soon
+    /// as they pause instead of waiting out the interval, so the text is ready if Stop comes next.
+    var previewsWhenSpeakerPauses: Bool { get }
+
+    /// Where in the recording the keys that stop it began to be pressed, nil when none was held. Called just before
+    /// `transcribeFinal` for a provider that previews when the speaker pauses: the sound of those keys is not speech.
+    func noteStopShortcutPressed(atSample sample: Int?)
 }
 
 // Default implementation for optional methods
@@ -199,6 +207,8 @@ extension TranscriptionProvider {
     func modelsExistOnDisk() -> Bool { return false }
     func clearCache() async throws {}
     var shouldClearCacheAfterCancellation: Bool { true }
+    var previewsWhenSpeakerPauses: Bool { false }
+    func noteStopShortcutPressed(atSample sample: Int?) {}
     var prefersNativeFileTranscription: Bool { false }
     var supportsWordTimings: Bool { false }
 
