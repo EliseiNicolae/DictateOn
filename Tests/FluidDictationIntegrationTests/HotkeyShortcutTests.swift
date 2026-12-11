@@ -2048,6 +2048,26 @@ final class HotkeyShortcutTests: XCTestCase {
         controller.hideImmediately()
     }
 
+    @MainActor
+    func testBottomOverlayHoldsStillThroughDesktopSwitches() async throws {
+        // The panel must be in Roger That's own Space and in no desktop Space,
+        // or a desktop switch slides it out with the old desktop. AppKit then
+        // reads it as off the active Space. A panel adopted after its first
+        // order-in keeps its desktop Spaces and reads true here (measured
+        // with a probe app on macOS 27.2).
+        let controller = BottomOverlayWindowController.shared
+        let audioPublisher = Just(CGFloat.zero).eraseToAnyPublisher()
+        controller.hideImmediately()
+        controller.destroyWindowForTests()
+        controller.prepare()
+        controller.show(audioPublisher: audioPublisher, mode: .dictation)
+        defer { controller.hideImmediately() }
+
+        // Let the WindowServer settle the panel's Spaces before reading.
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(controller.isOnActiveSpaceForTests, false, "The overlay panel must live in OverlaySpace only")
+    }
+
     func testBottomOverlayGrowthUsesASpring() {
         // A spring retargets smoothly when the text keeps growing.
         XCTAssertEqual(BottomOverlayWindowController.growthAnimation, .spring(response: 0.32, dampingFraction: 0.86))

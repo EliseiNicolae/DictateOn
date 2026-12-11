@@ -78,7 +78,9 @@ final class BottomOverlayWindowController {
         self.pendingIgnoreMouseWorkItem = nil
         self.audioSubscription?.cancel()
         self.audioSubscription = nil
-        self.window?.orderOut(nil)
+        if let window = self.window {
+            OverlaySpace.retire(window)
+        }
         self.window = nil
         self.hostingView = nil
     }
@@ -90,6 +92,11 @@ final class BottomOverlayWindowController {
 
     var windowSizeForTests: NSSize? {
         self.window?.frame.size
+    }
+
+    /// False once the panel is in `OverlaySpace` and in no desktop Space.
+    var isOnActiveSpaceForTests: Bool? {
+        self.window?.isOnActiveSpace
     }
 
     var contentViewForTests: NSView? { self.hostingView }
@@ -701,6 +708,10 @@ final class BottomOverlayWindowController {
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
+        // Holds still while the user switches desktops instead of sliding
+        // out with the old one. Before the first order-in, or it keeps its
+        // desktop Spaces too.
+        OverlaySpace.adopt(panel)
 
         let contentView = BottomOverlayView()
         let hostingView = BottomOverlayHostingView(rootView: contentView)
@@ -1087,6 +1098,8 @@ final class BottomOverlayActionsMenuController {
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
+        // Stays with the pill through a desktop switch.
+        OverlaySpace.adopt(panel)
 
         let contentView = BottomOverlayActionsMenuView(
             maxWidth: self.menuMaxWidth,
