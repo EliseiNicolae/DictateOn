@@ -54,8 +54,9 @@ final class HoldToMuteTests: XCTestCase {
                 }
             }
             let captured = buffer.getAll()
-            XCTAssertTrue(captured.contains(0.1), "Leading speech missing at \(rate)")
-            XCTAssertTrue(captured.contains(0.2), "Resumed speech missing at \(rate)")
+            // The resampler's filter keeps a steady level to within rounding, not bit for bit.
+            XCTAssertTrue(captured.contains { abs($0 - 0.1) < 0.0001 }, "Leading speech missing at \(rate)")
+            XCTAssertTrue(captured.contains { abs($0 - 0.2) < 0.0001 }, "Resumed speech missing at \(rate)")
             XCTAssertTrue(captured.allSatisfy { $0 <= 0.201 }, "Muted audio leaked through resampling at \(rate)")
             XCTAssertEqual(captured.count, 4800, accuracy: 5, "Expected 200 ms of speech plus a 100 ms boundary")
         }

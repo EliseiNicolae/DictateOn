@@ -7232,10 +7232,7 @@ final nonisolated class AudioCapturePipeline: @unchecked Sendable {
     private var recordingAttemptID: UInt64 = 0
     private var recordingStartHostTime: UInt64 = 0
     private var recordingStopHostTime: UInt64?
-    private var resampleSourceRate: Double = 0
-    private var resampleSourceFrameCursor: Int64 = 0
-    private var resampleNextSourcePosition: Double = 0
-    private var resamplePreviousSample: Float?
+    private var resampler: StreamingResampler?
     private var lastInputSampleEnd: Int64?
     private var captureHealthSampleCount: Int = 0
     private var captureHealthTotalSampleCount: Int = 0
@@ -7560,14 +7557,11 @@ final nonisolated class AudioCapturePipeline: @unchecked Sendable {
     }
 
     private func resetResamplerLocked() {
-        self.resampleSourceRate = 0
-        self.resampleSourceFrameCursor = 0
-        self.resampleNextSourcePosition = 0
-        self.resamplePreviousSample = nil
+        self.resampler = nil
     }
 
-    /// Remove muted samples before resampling or streaming. Reset
-    /// interpolation at every excluded range so a muted sample cannot cross a seam.
+    /// Remove muted samples before resampling or streaming. Restart the
+    /// resampler at every excluded range so a muted sample cannot cross a seam.
     private func resampleAudibleRangesLocked(
         _ samples: [Float],
         acceptedRange: Range<Int>,
@@ -7628,60 +7622,17 @@ final nonisolated class AudioCapturePipeline: @unchecked Sendable {
         self.captureHealthPeak = 0
     }
 
-    /// Stateful linear resampling keeps fractional phase across small hardware
-    /// callbacks. Stateless per-packet conversion silently shortens 44.1 kHz
-    /// recordings and introduces a discontinuity at every device cycle.
+    /// One `StreamingResampler` per stretch of audio, kept across callbacks: one per callback would restart its
+    /// filter at every device cycle. A stretch ends at a mute, a gap in the input or a change of rate.
     private func resampleTo16kLocked(
         _ samples: [Float],
         sourceSampleRate: Double
     ) -> [Float] {
         guard samples.isEmpty == false else { return [] }
-        if abs(self.resampleSourceRate - sourceSampleRate) > 0.5 {
-            self.resetResamplerLocked()
-            self.resampleSourceRate = sourceSampleRate
+        if self.resampler.map({ abs($0.sourceRate - sourceSampleRate) > 0.5 }) ?? true {
+            self.resampler = StreamingResampler(sourceRate: sourceSampleRate)
         }
-        if sourceSampleRate == 16_000.0 {
-            return samples
-        }
-
-        let chunkStart = Double(self.resampleSourceFrameCursor)
-        let chunkEnd = chunkStart + Double(samples.count)
-        let step = sourceSampleRate / 16_000.0
-        var output: [Float] = []
-        output.reserveCapacity(Int(ceil(Double(samples.count) / step)) + 1)
-
-        while self.resampleNextSourcePosition < chunkEnd {
-            let lowerFrame = Int64(floor(self.resampleNextSourcePosition))
-            let fraction = Float(self.resampleNextSourcePosition - Double(lowerFrame))
-            let localLower = lowerFrame - self.resampleSourceFrameCursor
-
-            let lowerSample: Float
-            let upperSample: Float
-            if localLower < 0 {
-                guard localLower == -1,
-                      let previousSample = self.resamplePreviousSample
-                else { break }
-                lowerSample = previousSample
-                upperSample = samples[0]
-            } else {
-                let index = Int(localLower)
-                guard index < samples.count else { break }
-                lowerSample = samples[index]
-                if fraction == 0 {
-                    upperSample = lowerSample
-                } else {
-                    guard index + 1 < samples.count else { break }
-                    upperSample = samples[index + 1]
-                }
-            }
-
-            output.append(lowerSample + (upperSample - lowerSample) * fraction)
-            self.resampleNextSourcePosition += step
-        }
-
-        self.resampleSourceFrameCursor += Int64(samples.count)
-        self.resamplePreviousSample = samples.last
-        return output
+        return self.resampler?.process(samples) ?? []
     }
 
     private func measureAudioLevel(_ samples: [Float]) -> (level: CGFloat, rms: Float, peak: Float) {
