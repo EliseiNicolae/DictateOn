@@ -53,6 +53,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = FileLogger.shared
         TypingService.startKeyboardLayoutTracking()
         DictationAccessibilityPreparation.shared.start()
+        TextBeforeCursorTracker.shared.start()
         SpeechModelInstallationSnapshot.shared.refresh()
         // Must be read during the launch callback - the current Apple Event identifies
         // login-item launches (used to optionally start silently, see issue #369).

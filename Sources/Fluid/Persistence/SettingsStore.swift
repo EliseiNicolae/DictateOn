@@ -2487,7 +2487,7 @@ private extension SettingsStore {
         static let gaavLowercaseFirstLetterEnabled = "GAAVLowercaseFirstLetterEnabled"
         static let gaavRemoveTrailingPeriodEnabled = "GAAVRemoveTrailingPeriodEnabled"
 
-        /// Continuous Dictation Mode (append trailing space + smart caps for chaining)
+        /// Continuous Dictation Mode (space before when needed + smart caps for chaining)
         static let continuousDictationModeEnabled = "ContinuousDictationModeEnabled"
         static let continuousDictationSpacingEnabled = "ContinuousDictationSpacingEnabled"
         static let contextAwareCapitalizationEnabled = "ContextAwareCapitalizationEnabled"

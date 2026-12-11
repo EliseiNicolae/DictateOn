@@ -7019,20 +7019,29 @@ final class ASRService: ObservableObject {
             }
         }
 
-        if spacingEnabled {
-            if let lastPreceding = precedingText.last,
-               !lastPreceding.isWhitespace,
-               result.first?.isWhitespace != true
-            {
-                result = " " + result
-            }
-
-            if result.last?.isWhitespace != true {
-                result += " "
-            }
+        // Only a space before: one after would sit before the period or comma typed next, and
+        // the next dictation adds its own from the text before the cursor.
+        if spacingEnabled, self.needsSpaceBetween(precedingText, and: result) {
+            result = " " + result
         }
 
         return result
+    }
+
+    /// True when `text` would touch the word before the cursor. Not at the start of a field or
+    /// line, after a space, after an opening bracket or quote, or before punctuation that
+    /// belongs to the previous word.
+    private static func needsSpaceBetween(_ precedingText: String, and text: String) -> Bool {
+        guard let last = precedingText.last, !last.isWhitespace,
+              let first = text.first, !first.isWhitespace, !first.attachesToPreviousWord
+        else { return false }
+        if last.isOpeningPunctuationWrapper { return false }
+        if last == "\"" || last == "'" {
+            // A straight quote opens when nothing but space or an opener comes before it.
+            let beforeQuote = precedingText.dropLast().last
+            return !(beforeQuote == nil || beforeQuote?.isWhitespace == true || beforeQuote?.isOpeningPunctuationWrapper == true)
+        }
+        return true
     }
 
     private static func lastCapitalizationBoundaryCharacter(in text: String) -> Character? {
@@ -7067,6 +7076,25 @@ private extension Character {
     var isClosingPunctuationWrapper: Bool {
         switch self {
         case "\"", "'", "”", "’", "»", "›", ")", "]", "}", "」", "』":
+            return true
+        default:
+            return false
+        }
+    }
+
+    var isOpeningPunctuationWrapper: Bool {
+        switch self {
+        case "(", "[", "{", "“", "‘", "«", "‹", "„", "¿", "¡", "「", "『":
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Punctuation written right after the word before it.
+    var attachesToPreviousWord: Bool {
+        switch self {
+        case ",", ".", ";", ":", "!", "?", "…", ")", "]", "}", "”", "’", "»", "›", "%":
             return true
         default:
             return false

@@ -1811,8 +1811,8 @@ struct ContentView: View {
         // Apply GAAV formatting as the FINAL step
         // This ensures the user's preference for no capitalization/period is respected
         finalText = ASRService.applyGAAVFormatting(finalText)
-        // Apply Continuous Dictation Mode after GAAV so smart caps use the field
-        // context captured at recording start, and the trailing space enables chaining.
+        // Apply Continuous Dictation Mode after GAAV so smart caps and the leading space
+        // follow the text before the cursor, not GAAV's lowercase first letter.
         finalText = ASRService.applyContinuousDictationFormatting(finalText, precedingText: stopSnapshot?.precedingText ?? self.recordingPrecedingText)
         // Run after smart capitalization too: a continued sentence must not turn 5B into 5b.
         finalText = textNormalizer.normalize(finalText, phase: .afterCleanup)

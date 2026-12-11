@@ -681,7 +681,7 @@ struct SettingsView: View {
 
                             self.settingsToggleRow(
                                 title: "Space Between Dictations",
-                                description: "Add spacing when consecutive dictations are joined.",
+                                description: "Add a space before the dictation when the text before the cursor needs one.",
                                 isOn: Binding(
                                     get: { self.settings.continuousDictationSpacingEnabled },
                                     set: { self.settings.continuousDictationSpacingEnabled = $0 }

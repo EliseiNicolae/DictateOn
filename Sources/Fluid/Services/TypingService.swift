@@ -583,6 +583,9 @@ final class TypingService {
             "complete result=\(String(describing: result)) totalMs=\(Self.elapsedMs(from: requestedAt, to: completedAt)) textReadyToCompleteMs=\(textReadyAt.map { String(Self.elapsedMs(from: $0, to: completedAt)) } ?? "nil")"
         )
         self.logTextDelivery(path: deliveryPath, result: result, requestedAt: requestedAt, completedAt: completedAt)
+        if result.wasDispatched, let targetPID = preferredTargetPID ?? frontmost?.processIdentifier {
+            TextBeforeCursorTracker.shared.inserted(text, pid: targetPID)
+        }
         if verifiesLanding, result == .commandPosted, deliveryPath != .direct, let verificationBefore {
             self.verifyPasteLanded(text, before: verificationBefore, postedAt: completedAt, evidence: evidence)
         } else if verifiesLanding, result == .commandPosted, deliveryPath != .direct {
@@ -886,6 +889,7 @@ final class TypingService {
         keyDown.setIntegerValueField(.eventSourceUserData, value: Self.synthesizedEventUserData)
         keyUp.setIntegerValueField(.eventSourceUserData, value: Self.synthesizedEventUserData)
         keyDown.postToPid(targetPID)
+        TextBeforeCursorTracker.shared.inserted("\n", pid: targetPID)
         try? await Task.sleep(nanoseconds: 10_000_000)
         keyUp.postToPid(targetPID)
         return true
@@ -1289,21 +1293,24 @@ final class TypingService {
     }
 
     private func captureTextBeforeCursorInFocusedField() -> String {
-        guard let snapshot = self.captureFocusedTextSnapshot() else { return "" }
+        let snapshot = self.captureFocusedTextSnapshot()
 
-        if let scriptValue = snapshot.appScriptValue,
-           let scriptRange = snapshot.appScriptSelectedRange
+        if let scriptValue = snapshot?.appScriptValue,
+           let scriptRange = snapshot?.appScriptSelectedRange
         {
             return Self.prefix(in: scriptValue, before: scriptRange.location)
         }
 
-        if let value = snapshot.value,
-           let selectedRange = snapshot.selectedRange
+        if let value = snapshot?.value,
+           let selectedRange = snapshot?.selectedRange
         {
             return Self.prefix(in: value, before: selectedRange.location)
         }
 
-        return ""
+        // The field's text cannot be read (Zed exposes only its window): use what was typed
+        // and inserted there since the cursor last moved.
+        let pid = snapshot?.pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
+        return pid.flatMap(TextBeforeCursorTracker.shared.text(forPID:)) ?? ""
     }
 
     private static func prefix(in text: String, before location: Int) -> String {

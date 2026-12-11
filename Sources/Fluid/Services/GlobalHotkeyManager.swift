@@ -633,12 +633,18 @@ final class GlobalHotkeyManager: NSObject {
                 }
                 let manager = Unmanaged<GlobalHotkeyManager>.fromOpaque(refcon)
                     .takeUnretainedValue()
-                if Thread.isMainThread {
-                    return MainActor.assumeIsolated {
+                let result = if Thread.isMainThread {
+                    MainActor.assumeIsolated {
                         manager.handleKeyEvent(type: type, event: event, proxy: proxy)
                     }
+                } else {
+                    manager.routeKeyEventFromTapThread(type: type, event: event, proxy: proxy)
                 }
-                return manager.routeKeyEventFromTapThread(type: type, event: event, proxy: proxy)
+                // A swallowed key was a Roger That shortcut and never reached the app.
+                if type == .keyDown, result != nil {
+                    TextBeforeCursorTracker.shared.keyDownReachedApp(event)
+                }
+                return result
             },
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         )
@@ -938,6 +944,12 @@ final class GlobalHotkeyManager: NSObject {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             self.reenableMouseTap(self.mouseObserverTap, label: "Mouse observer") { self.setupMouseObserverTap() }
             return Unmanaged.passUnretained(event)
+        }
+
+        // A click may move the cursor. One on Roger That's own windows, the pill for one, does not.
+        let clickedWindow = Int(event.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent))
+        if NSApp.window(withWindowNumber: clickedWindow) == nil {
+            TextBeforeCursorTracker.shared.clicked()
         }
 
         if self.isShortcutCaptureActiveProvider?() ?? false {

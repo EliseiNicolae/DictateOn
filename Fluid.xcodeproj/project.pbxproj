@@ -51,6 +51,7 @@
 		BF1510100000000000000002 /* FileTranscriptionAudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF1510100000000000000001 /* FileTranscriptionAudioTests.swift */; };
 		803000000000000000000003 /* MediaRemoteAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 803000000000000000000004 /* MediaRemoteAdapter */; };
 		B51800000000000000000002 /* SpokenSendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B51800000000000000000001 /* SpokenSendTests.swift */; };
+		B5C1A0000000000000000002 /* TextBeforeCursorTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C1A0000000000000000001 /* TextBeforeCursorTrackerTests.swift */; };
 		C02E2E00000000000000A001 /* CohereV2SpeechModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02E2E00000000000000A002 /* CohereV2SpeechModelTests.swift */; };
 		C02E2E00000000000000B001 /* OfferedSpeechModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02E2E00000000000000B002 /* OfferedSpeechModelsTests.swift */; };
 		0B5E7A000000000000000001 /* OnboardingSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B5E7A000000000000000002 /* OnboardingSetupTests.swift */; };
@@ -141,6 +142,7 @@
 		DA7100010000000000000001 /* DirectAudioReliabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectAudioReliabilityTests.swift; sourceTree = "<group>"; };
 		DA7200010000000000000001 /* AudioHardwareRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHardwareRecoveryTests.swift; sourceTree = "<group>"; };
 		B51800000000000000000001 /* SpokenSendTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenSendTests.swift; sourceTree = "<group>"; };
+		B5C1A0000000000000000001 /* TextBeforeCursorTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextBeforeCursorTrackerTests.swift; sourceTree = "<group>"; };
 		C02E2E00000000000000A002 /* CohereV2SpeechModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CohereV2SpeechModelTests.swift; sourceTree = "<group>"; };
 		C02E2E00000000000000B002 /* OfferedSpeechModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfferedSpeechModelsTests.swift; sourceTree = "<group>"; };
 		0B5E7A000000000000000002 /* OnboardingSetupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSetupTests.swift; sourceTree = "<group>"; };
@@ -312,6 +314,7 @@
 				7CFA1D0B2F500000C0DEF002 /* TypingServiceTransientPasteboardTests.swift */,
 				803000000000000000000001 /* MediaPlaybackServiceTests.swift */,
 				B51800000000000000000001 /* SpokenSendTests.swift */,
+				B5C1A0000000000000000001 /* TextBeforeCursorTrackerTests.swift */,
 				C02E2E00000000000000A002 /* CohereV2SpeechModelTests.swift */,
 				C02E2E00000000000000B002 /* OfferedSpeechModelsTests.swift */,
 				0B5E7A000000000000000002 /* OnboardingSetupTests.swift */,
@@ -620,6 +623,7 @@
 				7CFA1D0B2F500000C0DEF001 /* TypingServiceTransientPasteboardTests.swift in Sources */,
 				803000000000000000000002 /* MediaPlaybackServiceTests.swift in Sources */,
 				B51800000000000000000002 /* SpokenSendTests.swift in Sources */,
+				B5C1A0000000000000000002 /* TextBeforeCursorTrackerTests.swift in Sources */,
 				C02E2E00000000000000A001 /* CohereV2SpeechModelTests.swift in Sources */,
 				C02E2E00000000000000B001 /* OfferedSpeechModelsTests.swift in Sources */,
 				0B5E7A000000000000000001 /* OnboardingSetupTests.swift in Sources */,
