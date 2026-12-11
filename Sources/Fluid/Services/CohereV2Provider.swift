@@ -21,6 +21,8 @@ final class CohereV2Provider: TranscriptionProvider {
     /// decoded once, and previews decode only the open window at the end.
     struct Live {
         let language: String
+        /// `clean` when Remove Filler Words is on: the model leaves out fillers and repeated words itself.
+        let mode: CohereV2TranscriptMode
         /// Samples the last preview read.
         var sampleCount = 0
         /// Windows the audio closed, decoded once each, with word times.
@@ -35,8 +37,9 @@ final class CohereV2Provider: TranscriptionProvider {
         /// The recording's sound so far, to tell whether the speaker is talking at its end.
         var sound = SpeechPauseDetector()
 
-        init(language: String) {
+        init(language: String, mode: CohereV2TranscriptMode = .verbatim) {
             self.language = language
+            self.mode = mode
         }
     }
 
@@ -200,10 +203,13 @@ final class CohereV2Provider: TranscriptionProvider {
     nonisolated static func finalRoute(
         live: Live?,
         language: String,
+        mode: CohereV2TranscriptMode = .verbatim,
         totalSamples: Int,
         nothingSaidAfterPreview: Bool = false
     ) -> FinalRoute {
-        guard let live, live.language == language, live.sampleCount > 0, totalSamples >= live.sampleCount else {
+        guard let live, live.language == language, live.mode == mode, live.sampleCount > 0,
+              totalSamples >= live.sampleCount
+        else {
             return .oneShot
         }
         guard let preview = live.openPreview, preview.startSample == live.openStart, !preview.tokens.isEmpty else {
@@ -414,13 +420,15 @@ final class CohereV2Provider: TranscriptionProvider {
     func transcribeStreaming(_ samples: [Float]) async throws -> ASRTranscriptionResult {
         let manager = try self.requireManager()
         let language = self.currentLanguageCode()
-        // Another language or a shorter buffer is a new recording.
+        let mode = self.currentTranscriptMode()
+        // Another language or mode, or a shorter buffer, is a new recording.
         if let live = self.live,
-           live.language != language || samples.count < max(live.sampleCount, live.sound.sampleCount)
+           live.language != language || live.mode != mode
+           || samples.count < max(live.sampleCount, live.sound.sampleCount)
         {
             self.forgetLive()
         }
-        var live = self.live ?? Live(language: language)
+        var live = self.live ?? Live(language: language, mode: mode)
         let startedAt = Date()
 
         do {
@@ -477,7 +485,7 @@ final class CohereV2Provider: TranscriptionProvider {
                 samples: Array(samples[window.startSample..<window.endSample]),
                 startSample: window.startSample,
                 language: live.language,
-                mode: .verbatim,
+                mode: live.mode,
                 draft: draft,
                 timed: true
             ))
@@ -497,7 +505,7 @@ final class CohereV2Provider: TranscriptionProvider {
             samples: Array(samples[live.openStart...]),
             startSample: live.openStart,
             language: live.language,
-            mode: .verbatim,
+            mode: live.mode,
             draft: live.openPreview?.tokens ?? [],
             timed: true
         )
@@ -518,6 +526,7 @@ final class CohereV2Provider: TranscriptionProvider {
     func transcribeFinal(_ samples: [Float]) async throws -> ASRTranscriptionResult {
         let manager = try self.requireManager()
         let language = self.currentLanguageCode()
+        let mode = self.currentTranscriptMode()
         let startedAt = Date()
         let live = self.live
         self.forgetLive()
@@ -549,6 +558,7 @@ final class CohereV2Provider: TranscriptionProvider {
         var route = Self.finalRoute(
             live: live,
             language: language,
+            mode: mode,
             totalSamples: samples.count,
             nothingSaidAfterPreview: nothingSaidAfterPreview
         )
@@ -558,7 +568,7 @@ final class CohereV2Provider: TranscriptionProvider {
         }
         if final == nil {
             route = .oneShot
-            let text = try await manager.transcribe(audioSamples: samples, language: language).text
+            let text = try await manager.transcribe(audioSamples: samples, language: language, mode: mode).text
             final = (text, 0, 0, 0)
         }
         self.lastFinalRoute = route
@@ -569,7 +579,8 @@ final class CohereV2Provider: TranscriptionProvider {
         let rtf = audioSeconds > 0 ? elapsed / audioSeconds : 0
         DebugLogger.shared.info(
             "CohereV2Provider: final transcription finished in \(String(format: "%.2f", elapsed))s " +
-                "[model=\(self.descriptor.modelID), lang=\(language), route=\(route), windows=\(final?.windows ?? 0), " +
+                "[model=\(self.descriptor.modelID), lang=\(language), mode=\(mode.rawValue), route=\(route), " +
+                "windows=\(final?.windows ?? 0), " +
                 "repairs=\(final?.decoded ?? 0), repairsReused=\(final?.reused ?? 0), \(previewNote), " +
                 "audioSeconds=\(String(format: "%.2f", audioSeconds)), rtf=\(String(format: "%.2fx", rtf)), chars=\(finalText.count)]",
             source: "CohereV2Provider"
@@ -597,7 +608,7 @@ final class CohereV2Provider: TranscriptionProvider {
                     samples: Array(samples[live.openStart...]),
                     startSample: live.openStart,
                     language: live.language,
-                    mode: .verbatim,
+                    mode: live.mode,
                     draft: live.openPreview?.tokens ?? [],
                     timed: true
                 )
@@ -664,7 +675,7 @@ final class CohereV2Provider: TranscriptionProvider {
                     samples: Array(samples[span]),
                     startSample: span.lowerBound,
                     language: live.language,
-                    mode: .verbatim
+                    mode: live.mode
                 )
                 decoded += 1
                 retries.append(retry)
@@ -752,6 +763,11 @@ final class CohereV2Provider: TranscriptionProvider {
 
     private func currentLanguageCode() -> String {
         self.languageCodeOverride ?? SettingsStore.shared.selectedCohereLanguage.rawValue
+    }
+
+    /// Remove Filler Words has the model leave out fillers and repeated words itself; the word list still runs after.
+    private func currentTranscriptMode() -> CohereV2TranscriptMode {
+        SettingsStore.shared.removeFillerWordsEnabled ? .clean : .verbatim
     }
 
     private func modelsRootDirectory() -> URL? {
