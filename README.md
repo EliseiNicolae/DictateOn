@@ -6,7 +6,7 @@
 
 <p align="center">
   Voice-to-text dictation for macOS. Press a shortcut, speak, and your words are typed into whatever app you're in.<br />
-  Transcription runs on your Mac with Cohere Transcribe 2 Nano, Parakeet v3 or Parakeet v2.
+  Transcription runs on your Mac with Parakeet v2, Cohere Transcribe 2 Nano or Parakeet v3.
 </p>
 
 <p align="center">
@@ -39,9 +39,9 @@ Choose the model under Voice Engine. Each one is a one-time download that stays 
 
 | Model | Shown in the app as | Languages | Download |
 | --- | --- | --- | --- |
-| Cohere Transcribe 2 Nano (default) | Cohere Transcribe 2 Nano | 14 languages, picked in Voice Engine | ~403 MB |
+| Parakeet TDT v2 (default) | Blazing Fast - English | English | ~464 MB |
+| Cohere Transcribe 2 Nano | Cohere Transcribe 2 Nano | 14 languages, picked in Voice Engine | ~403 MB |
 | Parakeet TDT v3 | Blazing Fast - Multilingual | 25 languages | ~483 MB |
-| Parakeet TDT v2 | Blazing Fast - English | English | ~464 MB |
 
 Cohere Transcribe 2 Nano transcribes Arabic, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Mandarin Chinese, Polish, Portuguese, Spanish and Vietnamese, in the one language picked next to Active (English by default).
 

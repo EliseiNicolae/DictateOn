@@ -137,9 +137,9 @@ final class OnboardingSetupTests: XCTestCase {
 
     // MARK: - Default speech model
 
-    func testCohereTranscribe2NanoIsTheDefault() {
-        XCTAssertEqual(SettingsStore.SpeechModel.defaultModel, .cohereV2Nano)
-        XCTAssertEqual(SettingsStore.SpeechModel.availableModels.contains(.cohereV2Nano), CPUArchitecture.isAppleSilicon)
+    func testParakeetV2EnglishIsTheDefault() {
+        XCTAssertEqual(SettingsStore.SpeechModel.defaultModel, .parakeetTDTv2)
+        XCTAssertEqual(SettingsStore.SpeechModel.availableModels.contains(.parakeetTDTv2), CPUArchitecture.isAppleSilicon)
     }
 
     func testNewInstallGetsTheDefaultAndSavedChoicesAreKept() {
@@ -150,7 +150,7 @@ final class OnboardingSetupTests: XCTestCase {
         XCTAssertEqual(settings.selectedSpeechModel, SettingsStore.SpeechModel.defaultModel)
         XCTAssertNil(defaults.string(forKey: "SelectedSpeechModel"), "Reading the default must not save it as a choice")
 
-        for saved: SettingsStore.SpeechModel in [.parakeetTDT, .parakeetTDTv2] {
+        for saved: SettingsStore.SpeechModel in [.parakeetTDT, .cohereV2Nano] {
             defaults.set(saved.rawValue, forKey: "SelectedSpeechModel")
             XCTAssertEqual(settings.selectedSpeechModel, saved, "An existing \(saved.rawValue) choice must survive the new default")
         }

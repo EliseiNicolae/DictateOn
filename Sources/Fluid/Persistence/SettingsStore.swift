@@ -1232,7 +1232,7 @@ final class SettingsStore: ObservableObject {
         if self.defaults.object(forKey: Keys.hotkeyShortcutKey) != nil { return true }
         if self.defaults.object(forKey: Keys.primaryDictationShortcutsKey) != nil { return true }
         // Neither default counts as a choice: the earlier one (Parakeet v3, or Whisper Base on Intel)
-        // was saved automatically before Cohere became the default.
+        // was saved automatically by releases up to 1.6.14.
         let earlierDefault = CPUArchitecture.isAppleSilicon ? SpeechModel.parakeetTDT.rawValue : "whisper-base"
         if let rawSpeechModel = self.defaults.string(forKey: Keys.selectedSpeechModel),
            rawSpeechModel != SpeechModel.defaultModel.rawValue,
@@ -2253,8 +2253,9 @@ final class SettingsStore: ObservableObject {
             CPUArchitecture.isAppleSilicon ? allCases : []
         }
 
-        /// Default model for installs that have not saved a choice yet.
-        static let defaultModel: SpeechModel = .cohereV2Nano
+        /// Default model for installs that have not saved a choice yet. Parakeet TDT v2 (English): about as accurate as
+        /// Cohere Transcribe 2 Nano on English and about 2.7 times faster on a whole recording.
+        static let defaultModel: SpeechModel = .parakeetTDTv2
 
         // MARK: - UI Card Metadata
 

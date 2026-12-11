@@ -3,7 +3,7 @@ import AVFoundation
 import SwiftUI
 
 /// First-run setup in three pages: welcome, the two permissions dictation needs, and how to dictate.
-/// The selected voice engine (Cohere Transcribe 2 Nano on new Apple Silicon installs) downloads and
+/// The selected voice engine (Parakeet TDT v2, English, on new installs) downloads and
 /// loads in the background from the first page, so dictation works when setup ends.
 struct OnboardingFlowView: View {
     @EnvironmentObject var appServices: AppServices

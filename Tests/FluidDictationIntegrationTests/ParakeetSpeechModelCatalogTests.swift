@@ -94,7 +94,7 @@ final class ParakeetSpeechModelCatalogTests: XCTestCase {
             "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it",
             "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
         ]))
-        XCTAssertEqual(SettingsStore.SpeechModel.defaultModel, .cohereV2Nano)
+        XCTAssertEqual(SettingsStore.SpeechModel.defaultModel, .parakeetTDTv2)
     }
 
     func testLanguageRoutesUseOnlyTheThreeModels() {
