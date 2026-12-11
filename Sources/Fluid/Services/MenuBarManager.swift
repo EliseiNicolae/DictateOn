@@ -14,6 +14,11 @@ enum MenuBarNavigationDestination: String {
 final class MenuBarManager: NSObject, ObservableObject, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var menu: NSMenu?
+    private lazy var statusMenuSpaceFallback = StatusMenuSpaceFallback(
+        reopen: { [weak self] in self?.statusItem?.button?.performClick(nil) },
+        dockPolicy: { SettingsStore.shared.showInDock ? .regular : .accessory },
+        log: { DebugLogger.shared.info($0, source: "MenuBarManager") }
+    )
     private var isSetup: Bool = false
     private var hostedWindow: NSWindow?
 
@@ -715,11 +720,18 @@ final class MenuBarManager: NSObject, ObservableObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         if menu === self.menu {
+            self.statusMenuSpaceFallback.menuWillOpen(menu)
             self.refreshPermissionState()
             self.updateMenuItemsText()
             if self.hasRequiredPermissions {
                 self.refreshMicrophoneMenu()
             }
+        }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        if menu === self.menu {
+            self.statusMenuSpaceFallback.menuDidClose(menu)
         }
     }
 

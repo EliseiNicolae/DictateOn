@@ -2057,6 +2057,26 @@ final class HotkeyShortcutTests: XCTestCase {
         XCTAssertEqual(BottomOverlayWindowController.exitDuration, 0.08, accuracy: 0.001)
     }
 
+    func testOverlayFollowWaitsLongerOnlyAtTheEdgeFacingThePreviousDisplay() {
+        // Built-in display on the left, external display on the right.
+        let left = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let right = CGRect(x: 1512, y: 0, width: 2560, height: 1440)
+
+        // Just past the shared edge: a flick that may turn back.
+        XCTAssertTrue(OverlayScreenResolver.pointerNearEdge(CGPoint(x: 1530, y: 700), of: right, facing: left))
+        // Deep inside, or at an edge that does not face the left display.
+        XCTAssertFalse(OverlayScreenResolver.pointerNearEdge(CGPoint(x: 2600, y: 700), of: right, facing: left))
+        XCTAssertFalse(OverlayScreenResolver.pointerNearEdge(CGPoint(x: 4060, y: 700), of: right, facing: left))
+        XCTAssertFalse(OverlayScreenResolver.pointerNearEdge(CGPoint(x: 2600, y: 1430), of: right, facing: left))
+        // Without a source display every edge counts.
+        XCTAssertTrue(OverlayScreenResolver.pointerNearEdge(CGPoint(x: 4060, y: 700), of: right))
+        // A display too small for the band is edge everywhere.
+        XCTAssertTrue(OverlayScreenResolver.pointerNearEdge(CGPoint(x: 100, y: 100), of: CGRect(x: 0, y: 0, width: 300, height: 300)))
+
+        XCTAssertEqual(BottomOverlayWindowController.followDwell, 0.05, accuracy: 0.001)
+        XCTAssertEqual(BottomOverlayWindowController.followDwellNearEdge, 0.3, accuracy: 0.001)
+    }
+
     @MainActor
     func testBottomOverlayReportsWhenRapidRestartSupersedesHide() async {
         let previous = SettingsStore.shared.overlayClosingAnimationEnabled

@@ -31,9 +31,33 @@ final class BottomOverlayWindowController {
     private var audioSubscription: AnyCancellable?
     private var pendingResizeWorkItem: DispatchWorkItem?
     private var pendingReleaseTransitionResetWorkItem: DispatchWorkItem?
-    private var localMouseDownMonitor: Any?
-    private var globalMouseDownMonitor: Any?
+    private var localPointerMonitor: Any?
+    private var globalPointerMonitor: Any?
     private var targetScreen: NSScreen?
+    /// The overlay moves to the display the pointer settles on while a
+    /// recording is live, like Snapix's capture list. Off from the Stop press
+    /// on: a move costs a WindowServer fence the stop path must not wait on.
+    private var followsPointer = false
+    /// `nearEdge`: the long dwell is counting (the pointer sat in the new
+    /// display's edge band when it started); it shortens once the pointer
+    /// goes deep.
+    private var pendingFollow: (work: DispatchWorkItem, displayID: CGDirectDisplayID, nearEdge: Bool)?
+    /// How long the pointer must stay on another display before the overlay
+    /// follows it: short once the pointer is well inside, long while it sits
+    /// in the edge band facing the display it came from, where a flick past
+    /// the edge turns straight back.
+    static let followDwell: TimeInterval = 0.05
+    static let followDwellNearEdge: TimeInterval = 0.3
+    /// The overlay is never animated across displays (mixed backing scales
+    /// glitch mid-travel): it leaves the old one at once and fades in here.
+    static let followFadeDuration: TimeInterval = 0.08
+    private static let followFadeKey = "overlayFollowFade"
+    /// `.mouseMoved` alone misses a pointer that only clicks, drags a window
+    /// or scrolls its way onto another display.
+    private static let pointerFollowEvents: NSEvent.EventTypeMask = [
+        .mouseMoved, .leftMouseDragged, .rightMouseDragged, .scrollWheel,
+    ]
+    private static let clickEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
     private var releaseTransitionActiveUntil: Date?
     private var deferredResizePending = false
     private var presentationGeneration: UInt64 = 0
@@ -137,7 +161,8 @@ final class BottomOverlayWindowController {
         self.pendingResizeWorkItem?.cancel()
         self.pendingResizeWorkItem = nil
         BottomOverlayActionsMenuController.shared.hide()
-        self.ensureMouseDownMonitors()
+        self.cancelPendingFollow()
+        self.ensurePointerMonitors()
 
         // Create window if needed
         if self.window == nil {
@@ -163,6 +188,7 @@ final class BottomOverlayWindowController {
         NotchContentState.shared.setBottomOverlayDismissing(false)
 
         self.targetScreen = OverlayScreenResolver.screenForCurrentPointer()
+        self.followsPointer = true
         NotchContentState.shared.setBottomOverlayPresented(true)
         showTrace.mark("state")
         self.prepareFirstFrameForNewPresentation(trace: &showTrace)
@@ -243,6 +269,7 @@ final class BottomOverlayWindowController {
                 )
             }
         }
+        layer.removeAnimation(forKey: Self.followFadeKey)
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 1
         fade.toValue = 0
@@ -257,12 +284,15 @@ final class BottomOverlayWindowController {
     private func cancelExitAnimation() {
         guard let layer = self.window?.contentView?.layer else { return }
         layer.removeAnimation(forKey: "overlayExitFade")
+        layer.removeAnimation(forKey: Self.followFadeKey)
     }
 
     /// Stops waveform updates the moment a stop begins so no overlay frame is
     /// committed while final transcription runs. Each commit blocks the main
     /// thread on WindowServer and delays the result hop back to the main actor.
     func freezeForStop() {
+        self.followsPointer = false
+        self.cancelPendingFollow()
         self.audioSubscription?.cancel()
         self.audioSubscription = nil
         self.pendingResizeWorkItem?.cancel()
@@ -492,7 +522,9 @@ final class BottomOverlayWindowController {
         self.pendingReleaseTransitionResetWorkItem?.cancel()
         self.pendingReleaseTransitionResetWorkItem = nil
         self.targetScreen = nil
-        self.removeMouseDownMonitors()
+        self.followsPointer = false
+        self.cancelPendingFollow()
+        self.removePointerMonitors()
         trace.mark("cancelWorkAndMonitors")
         BottomOverlayActionsMenuController.shared.hide()
         trace.mark("actionsMenu")
@@ -708,9 +740,14 @@ final class BottomOverlayWindowController {
         return false
     }
 
-    private func ensureMouseDownMonitors() {
-        if self.localMouseDownMonitor == nil {
-            self.localMouseDownMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+    private func ensurePointerMonitors() {
+        if self.localPointerMonitor == nil {
+            let mask = Self.clickEvents.union(Self.pointerFollowEvents)
+            self.localPointerMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+                guard Self.clickEvents.contains(NSEvent.EventTypeMask(type: event.type)) else {
+                    MainActor.assumeIsolated { self?.followPointerIfNeeded() }
+                    return event
+                }
                 let clickPoint: NSPoint
                 if let window = event.window {
                     clickPoint = window.convertPoint(toScreen: event.locationInWindow)
@@ -721,29 +758,107 @@ final class BottomOverlayWindowController {
                 Task { @MainActor [weak self] in
                     self?.dismissMenusForClick(screenPoint: clickPoint)
                 }
+                MainActor.assumeIsolated { self?.followPointerIfNeeded() }
                 return event
             }
         }
 
-        if self.globalMouseDownMonitor == nil {
-            self.globalMouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-                let clickPoint = NSEvent.mouseLocation
-                Task { @MainActor [weak self] in
-                    self?.dismissMenusForClick(screenPoint: clickPoint)
+        if self.globalPointerMonitor == nil {
+            let mask = Self.clickEvents.union(Self.pointerFollowEvents)
+            self.globalPointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+                if Self.clickEvents.contains(NSEvent.EventTypeMask(type: event.type)) {
+                    let clickPoint = NSEvent.mouseLocation
+                    Task { @MainActor [weak self] in
+                        self?.dismissMenusForClick(screenPoint: clickPoint)
+                    }
                 }
+                MainActor.assumeIsolated { self?.followPointerIfNeeded() }
             }
         }
     }
 
-    private func removeMouseDownMonitors() {
-        if let monitor = self.localMouseDownMonitor {
+    private func removePointerMonitors() {
+        if let monitor = self.localPointerMonitor {
             NSEvent.removeMonitor(monitor)
-            self.localMouseDownMonitor = nil
+            self.localPointerMonitor = nil
         }
-        if let monitor = self.globalMouseDownMonitor {
+        if let monitor = self.globalPointerMonitor {
             NSEvent.removeMonitor(monitor)
-            self.globalMouseDownMonitor = nil
+            self.globalPointerMonitor = nil
         }
+    }
+
+    // MARK: Follow the pointer
+
+    private var canFollowPointer: Bool {
+        self.followsPointer && !self.isHideInProgress && self.window?.alphaValue != 0
+            && NotchContentState.shared.isBottomOverlayPresented
+    }
+
+    private func cancelPendingFollow() {
+        self.pendingFollow?.work.cancel()
+        self.pendingFollow = nil
+    }
+
+    /// A pointer event landed somewhere. If the pointer is on a display the
+    /// overlay is not on, arm the dwell; once it elapses with the pointer
+    /// still there, the overlay moves. The dwell is not reset by motion, so
+    /// a pointer that keeps moving on the new display still gets the overlay.
+    private func followPointerIfNeeded() {
+        guard self.canFollowPointer, let current = self.targetScreen ?? self.window?.screen else { return }
+        let pointer = NSEvent.mouseLocation
+        // Nearly every event lands on the overlay's own display.
+        if NSMouseInRect(pointer, current.frame, false) {
+            self.cancelPendingFollow()
+            return
+        }
+        guard let screen = OverlayScreenResolver.screenContainingPointer(),
+              let targetID = OverlayScreenResolver.displayID(of: screen),
+              targetID != OverlayScreenResolver.displayID(of: current)
+        else {
+            self.cancelPendingFollow()
+            return
+        }
+        let nearEdge = OverlayScreenResolver.pointerNearEdge(pointer, of: screen.frame, facing: current.frame)
+        if let pending = self.pendingFollow, pending.displayID == targetID {
+            // Keep counting, unless the long dwell is running and the
+            // pointer has since gone deep: a real move gets the short wait.
+            guard pending.nearEdge, !nearEdge else { return }
+        }
+        self.cancelPendingFollow()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.pendingFollow = nil
+                guard self.canFollowPointer,
+                      let settled = OverlayScreenResolver.screenContainingPointer(),
+                      OverlayScreenResolver.displayID(of: settled) == targetID
+                else { return }
+                self.moveToScreen(settled)
+            }
+        }
+        self.pendingFollow = (work, targetID, nearEdge)
+        let dwell = nearEdge ? Self.followDwellNearEdge : Self.followDwell
+        DispatchQueue.main.asyncAfter(deadline: .now() + dwell, execute: work)
+    }
+
+    private func moveToScreen(_ screen: NSScreen) {
+        guard let window else { return }
+        Self.overlayBench("bottom_follow_pointer screen=\(screen.localizedName)")
+        BottomOverlayActionsMenuController.shared.hide()
+        self.targetScreen = screen
+        // The fade goes out with the frame change: setFrameOrigin commits the
+        // pending layer changes with it, so the overlay never shows a frame
+        // at full opacity on the new display before the fade starts.
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let layer = window.contentView?.layer {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0
+            fade.toValue = 1
+            fade.duration = Self.followFadeDuration
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(fade, forKey: Self.followFadeKey)
+        }
+        self.positionWindow()
     }
 
     @MainActor
