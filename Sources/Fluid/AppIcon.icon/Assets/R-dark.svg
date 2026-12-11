@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="back" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="474" y2="0"><stop stop-color="#f7f8fb"/><stop offset=".72" stop-color="#7e828a"/><stop offset="1" stop-color="#bfc3cc"/></linearGradient>
+ <linearGradient id="face" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#e9ebef"/></linearGradient>
+ <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="0" y1="140" x2="0" y2="460"><stop stop-color="#6f737b"/><stop offset=".55" stop-color="#7e828a" stop-opacity=".18"/><stop offset="1" stop-color="#7e828a" stop-opacity="0"/></linearGradient>
+</defs>
+<g transform="translate(275.400 220.800) scale(0.91)">
+ <path d="M0 640 V200 C2 90 82 6 184 6 V640 Z" fill="url(#back)"/>
+ <path d="M0 640 V200 C2 90 82 6 184 6 V640 Z" fill="url(#fold)"/>
+ <path d="M0 262 V200 C0 85 80 0 194 0 H262 C388 0 486 92 486 206 C486 292 430 366 352 396 L520 640 H346 L184 394 V290 H244 C306 290 346 255 346 215 C346 175 306 140 244 140 H184 C100 140 40 190 0 262 Z M0 640 C30 560 95 485 184 485 V640 Z" fill="url(#face)"/>
+</g></svg>
