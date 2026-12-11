@@ -711,7 +711,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             self.settingsToggleRow(
                                 title: "Remove Filler Words",
-                                description: "Remove filler sounds like ‘um’, ‘uh’, and ‘er’ from transcriptions.",
+                                description: "Remove filler sounds like ‘um’, ‘uh’, and ‘er’ from transcriptions. With Cohere Transcribe 2 Nano, repeated words are left out too.",
                                 isOn: Binding(
                                     get: { self.settings.removeFillerWordsEnabled },
                                     set: { self.settings.removeFillerWordsEnabled = $0 }
