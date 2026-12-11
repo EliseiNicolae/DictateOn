@@ -218,6 +218,8 @@ assets/
 !Sources/Fluid/AppIcon.icon/Assets/*.svg
 .swiftpm/
 scripts/
+# The iPhone app's build runs iOS/scripts/fetch-model.sh, so it belongs in git
+!iOS/scripts/
 
 # Benchmark / eval reports (local-only)
 benchmark_reports/
@@ -242,3 +244,6 @@ builds/
 !Vendor/**
 Vendor/**/.build/
 Vendor/**/.swiftpm/
+
+# Roger That for iPhone: the voice model is fetched at build time (iOS/scripts/fetch-model.sh)
+iOS/Model/

@@ -1,0 +1,131 @@
+# Roger That for iPhone. Generate the Xcode project with `xcodegen` in this folder.
+name: RogerThat
+options:
+  bundleIdPrefix: com.fluidminimal
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    DEVELOPMENT_TEAM: 2KNY2RZVGC
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "4"
+    TARGETED_DEVICE_FAMILY: "1"
+packages:
+  FluidAudio:
+    path: ../Vendor/FluidAudio
+targets:
+  RogerThat:
+    type: application
+    platform: iOS
+    sources:
+      - path: RogerThat
+      - path: Shared
+      - path: Intents
+      # The Mac app's Icon Composer icon, which also covers iPhone.
+      - path: ../Sources/Fluid/AppIcon.icon
+        type: file
+        buildPhase: resources
+      # Filled by scripts/fetch-model.sh (not in git): Cohere Transcribe 2 Nano as Core ML files.
+      - path: Model/cohere-asr-v2-nano-coreml
+        type: folder
+        buildPhase: resources
+        optional: true
+    dependencies:
+      - package: FluidAudio
+      - target: RogerThatKeyboard
+      - target: RogerThatWidgets
+    scheme:
+      testTargets:
+        - RogerThatUITests
+    preBuildScripts:
+      - name: Get the voice model
+        script: '"$SRCROOT/scripts/fetch-model.sh"'
+        basedOnDependencyAnalysis: false
+    info:
+      path: RogerThat/Info.plist
+      properties:
+        CFBundleDisplayName: Roger That
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Roger That listens while you talk and writes down what you say. Everything stays on your iPhone.
+        UIBackgroundModes: [audio]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.fluidminimal.rogerthat
+            CFBundleURLSchemes: [rogerthat]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: RogerThat/RogerThat.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.fluidminimal.rogerthat]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fluidminimal.rogerthat
+        PRODUCT_NAME: RogerThat
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+  RogerThatKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: RogerThatKeyboard
+      - path: Shared
+    info:
+      path: RogerThatKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Roger That
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    entitlements:
+      path: RogerThatKeyboard/RogerThatKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.fluidminimal.rogerthat]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fluidminimal.rogerthat.keyboard
+        PRODUCT_NAME: RogerThatKeyboard
+  RogerThatWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: RogerThatWidgets
+      - path: Intents
+      - path: Shared/Brand.swift
+      - path: Shared/KeyboardLink.swift
+    info:
+      path: RogerThatWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Roger That
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fluidminimal.rogerthat.widgets
+        PRODUCT_NAME: RogerThatWidgets
+  RogerThatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: RogerThatUITests
+    dependencies:
+      - target: RogerThat
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fluidminimal.rogerthat.uitests
+        TEST_TARGET_NAME: RogerThat
+        GENERATE_INFOPLIST_FILE: YES

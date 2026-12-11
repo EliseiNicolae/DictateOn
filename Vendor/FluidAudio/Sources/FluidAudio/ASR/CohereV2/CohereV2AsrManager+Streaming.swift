@@ -70,6 +70,16 @@ extension CohereV2AsrManager {
         return try self.streamPartial()
     }
 
+    /// Adds samples without a partial, for the last samples before `finishStream()`: a partial there would decode
+    /// the open window once more only for `finishStream()` to decode it again.
+    public func appendStreamWithoutPartial(_ samples: [Float]) throws {
+        guard var stream = self.stream else {
+            throw CohereV2Error.predictionFailed("no live transcription; call startStream first")
+        }
+        stream.samples += samples
+        self.stream = stream
+    }
+
     /// Decodes the windows the audio so far closed, then the open window, and returns the live text.
     public func streamPartial() throws -> CohereV2Partial {
         guard var stream = self.stream else {
