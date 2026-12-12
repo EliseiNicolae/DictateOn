@@ -250,10 +250,10 @@ private struct ModelStep: View {
             VStack(spacing: 12) {
                 switch self.engine.model.state {
                 case .idle, .loading:
-                    ProgressView(value: self.progress)
+                    ProgressView()
                         .tint(Brand.accent)
-                    Text("Preparing… \(Int(self.progress * 100))%")
-                        .font(.callout.monospacedDigit())
+                    Text("Preparing…")
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 case .ready:
                     Label("Ready", systemImage: "checkmark.circle.fill")
@@ -276,11 +276,6 @@ private struct ModelStep: View {
             }
         }
         .onAppear { self.engine.model.load() }
-    }
-
-    private var progress: Double {
-        if case let .loading(fraction) = self.engine.model.state { return fraction }
-        return 0
     }
 }
 

@@ -4,8 +4,6 @@ import Observation
 @MainActor
 @Observable
 final class AppSettings {
-    /// The languages Cohere Transcribe 2 Nano writes, as its manifest names them.
-    static let languageCodes = ["en", "de", "es", "fr", "it", "pt", "nl", "pl", "el", "ar", "ja", "ko", "zh", "vi"]
     static let keepReadyChoices = [1, 5, 15, 60]
 
     private let defaults = UserDefaults.standard
@@ -14,12 +12,7 @@ final class AppSettings {
         didSet { self.defaults.set(self.hasFinishedOnboarding, forKey: Keys.onboarding) }
     }
 
-    /// A language code from `languageCodes`, or `auto`.
-    var language: String {
-        didSet { self.defaults.set(self.language, forKey: Keys.language) }
-    }
-
-    /// Clean mode: the model leaves out fillers ("um", "uh") and repeated words. On until turned off.
+    /// Filler words ("um", "uh") are taken out of the text. On until turned off.
     var removesFillerWords: Bool {
         didSet { self.defaults.set(self.removesFillerWords, forKey: Keys.fillers) }
     }
@@ -39,20 +32,13 @@ final class AppSettings {
         self.keyboardAutocorrects = UserDefaults(suiteName: KeyboardLink.appGroup)?
             .object(forKey: KeyboardLink.autocorrectKey) as? Bool ?? true
         self.hasFinishedOnboarding = self.defaults.bool(forKey: Keys.onboarding)
-        self.language = self.defaults.string(forKey: Keys.language) ?? "en"
         self.removesFillerWords = self.defaults.object(forKey: Keys.fillers) as? Bool ?? true
         let minutes = self.defaults.integer(forKey: Keys.keepReady)
         self.keepReadyMinutes = minutes > 0 ? minutes : 5
     }
 
-    static func displayName(forLanguage code: String) -> String {
-        if code == "auto" { return "Detect automatically" }
-        return Locale.current.localizedString(forLanguageCode: code)?.localizedCapitalized ?? code
-    }
-
     private enum Keys {
         static let onboarding = "hasFinishedOnboarding"
-        static let language = "language"
         static let fillers = "removesFillerWords"
         static let keepReady = "keepReadyMinutes"
     }

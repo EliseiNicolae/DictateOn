@@ -23,14 +23,17 @@ final class DictationEngine {
 
     /// New text appears about once a second while you talk.
     static let partialIntervalSeconds = 1.0
-    /// As on the Mac: live windows of at most 15 s keep each update on the model's faster shapes however long the
-    /// recording runs. The final text joins the windows by word times.
-    static let streamOptions = CohereV2AsrManager.Options(
-        windowPlan: LongAudioWindowPlanner.Options(sampleRate: 16_000, maxWindowSeconds: 15)
-    )
     static let sampleRate = 16_000.0
     /// Recordings shorter than this have no words worth transcribing.
     static let minimumSamples = 4_000
+    /// As on the Mac: 0.25 s of silence before the recording lets Parakeet catch the first word.
+    static let leadInSamples = 4_000
+    /// Parakeet transcribes at least a second of audio.
+    static let modelMinimumSamples = 16_000
+    /// The Mac app's default filler words, left out when "Leave out filler words" is on.
+    static let fillerWords: Set<String> = [
+        "um", "uh", "er", "ah", "eh", "umm", "uhh", "err", "ahh", "ehh", "hmm", "hm", "mm", "mmm", "erm", "urm", "ugh",
+    ]
 
     let model = SpeechModel()
     private let capture = AudioCapture()
@@ -53,6 +56,9 @@ final class DictationEngine {
     private var launched = false
     private var isActive = true
     private var streamTask: Task<Void, Never>?
+    /// The recording's live transcription: windows that cannot change any more are transcribed once, while you talk,
+    /// so Stop only transcribes the last one.
+    private var session: ParakeetIncrementalSession?
     private var streamStarted = false
     private var streamFailed = false
     /// Every sample of the recording, for a whole-recording pass if live transcription failed.
@@ -218,12 +224,9 @@ final class DictationEngine {
         let task = self.streamTask
         task?.cancel()
         _ = self.capture.endCollecting()
-        self.streamTask = Task { [model = self.model] in
-            await task?.value
-            if model.isReady, let manager = try? await model.readyManager() {
-                await manager.cancelStream()
-            }
-        }
+        // The next recording starts once this one's live transcription has stopped.
+        self.streamTask = Task { await task?.value }
+        self.session = nil
         if case let .note(id) = purpose {
             if self.noteBase.isEmpty, self.notes.note(id: id)?.duration == 0 {
                 self.notes.delete(id)
@@ -247,31 +250,30 @@ final class DictationEngine {
         self.streamTask = nil
         let rest = self.capture.endCollecting()
         self.recording += rest
-        let mode = self.mode
-        let language = self.settings.language
+        let session = self.streamStarted && !self.streamFailed ? self.session : nil
+        self.session = nil
 
         var text = self.liveText
         if self.recording.count >= Self.minimumSamples {
             do {
                 let manager = try await self.model.readyManager()
-                if self.streamStarted, !self.streamFailed {
+                if let session {
                     do {
-                        try await manager.appendStreamWithoutPartial(rest)
-                        text = try await manager.finishStream().text
+                        try await session.append(rest)
+                        text = try await session.finish().text
                     } catch {
-                        text = try await manager.transcribe(audioSamples: self.recording, language: language, mode: mode).text
+                        // Too short for the live session (under a second), or it failed: the whole recording at once.
+                        text = try await Self.transcribeWhole(self.recording, with: manager)
                     }
                 } else {
-                    await manager.cancelStream()
-                    text = try await manager.transcribe(audioSamples: self.recording, language: language, mode: mode).text
+                    text = try await Self.transcribeWhole(self.recording, with: manager)
                 }
+                text = self.cleaned(text)
             } catch {
                 var requestID: String?
                 if case let .keyboard(id) = purpose { requestID = id }
                 self.report("Transcription failed: \(error.localizedDescription)", requestID: requestID)
             }
-        } else if self.streamStarted, let manager = try? await self.model.readyManager() {
-            await manager.cancelStream()
         }
 
         let seconds = Double(self.recording.count) / Self.sampleRate
@@ -305,6 +307,7 @@ final class DictationEngine {
         self.startedAt = Date()
         self.problem = nil
         self.recording = []
+        self.session = nil
         self.streamStarted = false
         self.streamFailed = false
 
@@ -322,38 +325,49 @@ final class DictationEngine {
         self.publish(changed: true)
 
         let previous = self.streamTask
-        let language = self.settings.language
-        let mode = self.mode
         self.streamTask = Task {
-            // A cancelled recording may still be leaving the model's live state; wait for it.
+            // A cancelled recording may still be leaving the model; wait for it.
             await previous?.value
-            await self.runStream(language: language, mode: mode)
+            await self.runStream()
         }
         return true
     }
 
     /// Feeds the microphone to the model's live transcription until cancelled. Audio that arrives while the model
     /// is still loading waits in the capture buffer.
-    private func runStream(language: String, mode: CohereV2TranscriptMode) async {
+    private func runStream() async {
         do {
             let manager = try await self.model.readyManager()
+            let session = try await manager.makeIncrementalSession(source: .microphone)
+            try await Self.shielded { try await session.append([Float](repeating: 0, count: Self.leadInSamples)) }
+            // A cancelled recording must not hand its session to the next one: nothing waits between this check and
+            // the assignment.
             try Task.checkCancellation()
-            try await manager.startStream(
-                language: language, mode: mode,
-                partialIntervalSeconds: Self.partialIntervalSeconds, options: Self.streamOptions
-            )
+            self.session = session
             self.streamStarted = true
+            var unshown = 0
             while true {
                 try await Task.sleep(for: .milliseconds(150))
                 let chunk = self.capture.drain()
                 guard !chunk.isEmpty else { continue }
                 self.recording += chunk
-                if let partial = try await manager.appendStream(chunk) {
-                    #if DEBUG
-                    print("RogerThatTest: live update took \(partial.processingSeconds) s at \(partial.audioSeconds) s of audio")
-                    #endif
-                    self.showLive(partial.text)
-                }
+                try await Self.shielded { try await session.append(chunk) }
+                unshown += chunk.count
+                guard !Task.isCancelled, unshown >= Int(Self.partialIntervalSeconds * Self.sampleRate),
+                      await session.acceptedSampleCount >= Self.modelMinimumSamples
+                else { continue }
+                unshown = 0
+                #if DEBUG
+                let started = Date()
+                #endif
+                let partial = try await Self.shielded { try await session.preview() }
+                #if DEBUG
+                let audioSeconds = Double(self.recording.count) / Self.sampleRate
+                print("RogerThatTest: live update took \(Date().timeIntervalSince(started)) s at \(audioSeconds) s of audio")
+                #endif
+                // A cancelled recording's last update must not land in the next one.
+                guard !Task.isCancelled else { return }
+                self.showLive(self.cleaned(partial.text))
             }
         } catch is CancellationError {
         } catch {
@@ -363,8 +377,45 @@ final class DictationEngine {
         }
     }
 
-    private var mode: CohereV2TranscriptMode {
-        self.settings.removesFillerWords ? .clean : .verbatim
+    /// Runs one step of the live session to its end even when Stop cancels the recording's task: a step cut short
+    /// leaves the session unusable, and Stop would have to transcribe the whole recording again.
+    private static func shielded<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await Task { try await work() }.value
+    }
+
+    /// The whole recording in one pass, with the same lead-in as the live session, and padded to the second of
+    /// audio Parakeet needs.
+    private static func transcribeWhole(_ recording: [Float], with manager: AsrManager) async throws -> String {
+        var samples = [Float](repeating: 0, count: Self.leadInSamples) + recording
+        if samples.count < Self.modelMinimumSamples {
+            samples += [Float](repeating: 0, count: Self.modelMinimumSamples - samples.count)
+        }
+        return try await manager.transcribe(samples, source: .microphone).text
+    }
+
+    /// Parakeet writes what it hears, so filler words are taken out of its text, as the Mac app does. A sentence that
+    /// started with one starts with the next word instead, and one that ended with one keeps its full stop.
+    private func cleaned(_ text: String) -> String {
+        guard self.settings.removesFillerWords else { return text }
+        return Self.withoutFillers(text)
+    }
+
+    static func withoutFillers(_ text: String) -> String {
+        var kept: [String] = []
+        var capitalizeNext = false
+        for word in text.split(separator: " ", omittingEmptySubsequences: true).map(String.init) {
+            guard Self.fillerWords.contains(word.lowercased().trimmingCharacters(in: .punctuationCharacters)) else {
+                kept.append(capitalizeNext ? word.prefix(1).uppercased() + word.dropFirst() : word)
+                capitalizeNext = false
+                continue
+            }
+            if word.first?.isUppercase == true { capitalizeNext = true }
+            if let end = word.last, ".?!".contains(end), let last = kept.last, let lastEnd = last.last,
+               !".?!".contains(lastEnd) {
+                kept[kept.count - 1] = (",;:".contains(lastEnd) ? String(last.dropLast()) : last) + String(end)
+            }
+        }
+        return kept.joined(separator: " ")
     }
 
     private func showLive(_ text: String) {

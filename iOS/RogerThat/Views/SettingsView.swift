@@ -10,17 +10,11 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Language", selection: $settings.language) {
-                        Text(AppSettings.displayName(forLanguage: "auto")).tag("auto")
-                        ForEach(AppSettings.languageCodes, id: \.self) { code in
-                            Text(AppSettings.displayName(forLanguage: code)).tag(code)
-                        }
-                    }
                     Toggle("Leave out filler words", isOn: $settings.removesFillerWords)
                 } header: {
                     Text("Transcription")
                 } footer: {
-                    Text("Choosing the language you speak is more accurate than detecting it. Leaving out filler words drops “um”, “uh” and repeated words.")
+                    Text("Leaving out filler words drops “um”, “uh” and similar sounds.")
                 }
 
                 Section {
@@ -50,6 +44,7 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Model", value: SpeechModel.displayName)
+                    LabeledContent("Language", value: "English")
                     LabeledContent("Status") {
                         ModelStatusLabel()
                     }
@@ -92,8 +87,8 @@ struct ModelStatusLabel: View {
         switch self.engine.model.state {
         case .idle:
             Text("Not loaded")
-        case let .loading(fraction):
-            Text("Preparing \(Int(fraction * 100))%")
+        case .loading:
+            Text("Preparing…")
         case .ready:
             Label("Ready", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)

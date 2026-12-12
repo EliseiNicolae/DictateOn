@@ -29,8 +29,8 @@ targets:
       - path: ../Sources/Fluid/AppIcon.icon
         type: file
         buildPhase: resources
-      # Filled by scripts/fetch-model.sh (not in git): Cohere Transcribe 2 Nano as Core ML files.
-      - path: Model/cohere-asr-v2-nano-coreml
+      # Filled by scripts/fetch-model.sh (not in git): Parakeet TDT v2 (English) as Core ML files.
+      - path: Model/parakeet-tdt-0.6b-v2-coreml
         type: folder
         buildPhase: resources
         optional: true

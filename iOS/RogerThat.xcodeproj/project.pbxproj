@@ -37,7 +37,7 @@
 		B353B38CA1D337B7C361D2A6 /* KeyboardFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9DC1F56F2B75B81A1A04073 /* KeyboardFlowTests.swift */; };
 		B450D1B00521F94A6C96C18E /* DarwinNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16D871F16F3C56DF094F276 /* DarwinNotifications.swift */; };
 		BDE8756A8CFFDD7041864D2B /* StartNoteIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E750094B4D7E0AEAD9F10C /* StartNoteIntent.swift */; };
-		C865C6331C7AC4D070A1EBDE /* cohere-asr-v2-nano-coreml in Resources */ = {isa = PBXBuildFile; fileRef = 410ACF6FB4A17D21846D2717 /* cohere-asr-v2-nano-coreml */; };
+		C865C6331C7AC4D070A1EBDE /* parakeet-tdt-0.6b-v2-coreml in Resources */ = {isa = PBXBuildFile; fileRef = 410ACF6FB4A17D21846D2717 /* parakeet-tdt-0.6b-v2-coreml */; };
 		C955B8581F9CFAA2F07C0CDC /* TextAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD683F03C0404B77EE09DA2C /* TextAssistant.swift */; };
 		CC5A60E328431FCC2C07E55A /* NoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C30F0F64E44CCFBCC7AF44 /* NoteStore.swift */; };
 		D9C14AFE33B0E9810A4043A8 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D50E70FC0252F7297EE3E55 /* SettingsView.swift */; };
@@ -105,7 +105,7 @@
 		359A1604E743B39BDF3279F0 /* EmojiCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiCatalog.swift; sourceTree = "<group>"; };
 		396888541F0D5FAE6B139058 /* RogerThat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RogerThat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		40AE7ABD25A2B6B750074628 /* RogerThatKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RogerThatKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		410ACF6FB4A17D21846D2717 /* cohere-asr-v2-nano-coreml */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "cohere-asr-v2-nano-coreml"; path = "Model/cohere-asr-v2-nano-coreml"; sourceTree = SOURCE_ROOT; };
+		410ACF6FB4A17D21846D2717 /* parakeet-tdt-0.6b-v2-coreml */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "parakeet-tdt-0.6b-v2-coreml"; path = "Model/parakeet-tdt-0.6b-v2-coreml"; sourceTree = SOURCE_ROOT; };
 		43DF4A35A0825653E3505DF6 /* KeyboardSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSessionView.swift; sourceTree = "<group>"; };
 		4C5B80ECBB0E3A86D88F7B17 /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
 		553B64C1C1A43360CA9DC3A3 /* RogerThatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RogerThatApp.swift; sourceTree = "<group>"; };
@@ -150,7 +150,7 @@
 		14829A59EFF53BA93D46DAA4 /* Model */ = {
 			isa = PBXGroup;
 			children = (
-				410ACF6FB4A17D21846D2717 /* cohere-asr-v2-nano-coreml */,
+				410ACF6FB4A17D21846D2717 /* parakeet-tdt-0.6b-v2-coreml */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -471,7 +471,7 @@
 			files = (
 				12F6AF5E65B94E8A799CFC0C /* AppIcon.icon in Resources */,
 				E45549274317C20A780980E0 /* Assets.xcassets in Resources */,
-				C865C6331C7AC4D070A1EBDE /* cohere-asr-v2-nano-coreml in Resources */,
+				C865C6331C7AC4D070A1EBDE /* parakeet-tdt-0.6b-v2-coreml in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

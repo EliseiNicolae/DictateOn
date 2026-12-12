@@ -57,12 +57,12 @@ private struct WaitingForWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             switch self.engine.model.state {
-            case let .loading(fraction):
+            case .loading:
                 Label("Getting the voice model ready", systemImage: "hourglass")
                     .font(.headline)
                 Text("Keep talking: everything you say is recorded and written down as soon as the model is ready.")
                     .foregroundStyle(.secondary)
-                ProgressView(value: fraction)
+                ProgressView()
             case let .failed(message):
                 Label("The voice model did not load", systemImage: "exclamationmark.triangle")
                     .font(.headline)

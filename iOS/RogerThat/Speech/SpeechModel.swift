@@ -1,27 +1,27 @@
-import CoreML
 import FluidAudio
 import Foundation
 import Observation
 
-/// Cohere Transcribe 2 Nano, carried inside the app. The first load on a new iPhone builds the model for its Neural
+/// Parakeet TDT v2 (English), carried inside the app. The first load on a new iPhone builds the model for its Neural
 /// Engine, which can take a few minutes; later loads take seconds.
 @MainActor
 @Observable
 final class SpeechModel {
     enum State: Equatable {
         case idle
-        case loading(Double)
+        /// The model's loader reports no progress, so there is no fraction to show.
+        case loading
         case ready
         case failed(String)
     }
 
-    static let folderName = "cohere-asr-v2-nano-coreml"
-    static let displayName = "Cohere Transcribe 2 Nano"
+    static let folderName = "parakeet-tdt-0.6b-v2-coreml"
+    static let displayName = "Parakeet TDT v2"
 
     private(set) var state: State = .idle
     private(set) var loadSeconds: Double?
-    private var manager: CohereV2AsrManager?
-    private var loadTask: Task<CohereV2AsrManager, Error>?
+    private var manager: AsrManager?
+    private var loadTask: Task<AsrManager, Error>?
 
     var isReady: Bool { self.state == .ready }
 
@@ -31,21 +31,14 @@ final class SpeechModel {
             self.state = .failed("The voice model is missing from this build of the app.")
             return
         }
-        self.state = .loading(0)
+        self.state = .loading
         let started = Date()
         DiagnosticLog.note("model load started", from: "app")
-        let task = Task.detached(priority: .userInitiated) { [weak self] () -> CohereV2AsrManager in
-            let manifest = try CohereV2Manifest.load(from: directory)
-            var units = try CohereV2ComputeUnits.defaults(for: manifest)
-            // As on the Mac: the decoder is called once per word piece, and the CPU answers those small calls
-            // faster than the Neural Engine. The encoder stays on the Neural Engine.
-            units.decoder = .cpuOnly
-            let manager = CohereV2AsrManager()
-            try await manager.loadModels(from: directory, computeUnits: units, timing: true) { fraction in
-                Task { @MainActor in
-                    if case .loading = self?.state { self?.state = .loading(fraction) }
-                }
-            }
+        let task = Task.detached(priority: .userInitiated) { () -> AsrManager in
+            // The library's defaults, as on the Mac: the preprocessor on the CPU, the rest on the Neural Engine.
+            let models = try await AsrModels.loadLocalOnly(from: directory, version: .v2)
+            let manager = AsrManager(config: .default)
+            try await manager.initialize(models: models)
             return manager
         }
         self.loadTask = task
@@ -65,7 +58,7 @@ final class SpeechModel {
     }
 
     /// The loaded model, waiting for the load (and starting it) when needed.
-    func readyManager() async throws -> CohereV2AsrManager {
+    func readyManager() async throws -> AsrManager {
         if let manager = self.manager { return manager }
         self.load()
         guard let task = self.loadTask else {
