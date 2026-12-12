@@ -18,31 +18,6 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Auto-Correction", isOn: $settings.keyboardAutocorrects)
-                    Picker("Keep the microphone on", selection: $settings.keepReadyMinutes) {
-                        ForEach(AppSettings.keepReadyChoices, id: \.self) { minutes in
-                            Text(minutes == 60 ? "1 hour" : "\(minutes) min").tag(minutes)
-                        }
-                    }
-                    if self.engine.microphoneIsOn, self.engine.phase == .idle {
-                        Button("Turn the microphone off now") {
-                            self.engine.turnOffMicrophone()
-                        }
-                    }
-                    NavigationLink("Set up the keyboard") {
-                        ScrollView {
-                            KeyboardSetupSteps()
-                                .padding(24)
-                        }
-                        .navigationTitle("Keyboard")
-                    }
-                } header: {
-                    Text("Keyboard")
-                } footer: {
-                    Text("Auto-Correction fixes misspelled words when you type a space, as Apple's keyboard does; a word you keep from the bar is not corrected again. After you dictate with the keyboard, the microphone stays on this long, so the next dictation starts without opening Roger That. iOS shows an orange dot while it is on.")
-                }
-
-                Section {
                     LabeledContent("Model", value: SpeechModel.displayName)
                     LabeledContent("Language", value: "English")
                     LabeledContent("Status") {
@@ -90,11 +65,19 @@ struct ModelStatusLabel: View {
         case .loading:
             Text("Preparing…")
         case .ready:
-            Label("Ready", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            Self.status("Ready", systemImage: "checkmark.circle.fill", color: .green)
         case .failed:
-            Label("Failed", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red)
+            Self.status("Failed", systemImage: "exclamationmark.triangle.fill", color: .red)
         }
+    }
+
+    /// An icon beside the word. A `Label` here grows the row several lines tall in a form.
+    private static func status(_ title: LocalizedStringKey, systemImage: String, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+        .foregroundStyle(color)
     }
 }

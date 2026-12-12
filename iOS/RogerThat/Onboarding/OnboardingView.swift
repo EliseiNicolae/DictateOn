@@ -3,18 +3,18 @@ import SwiftUI
 
 struct OnboardingView: View {
     enum Step: Int, CaseIterable {
-        case welcome, microphone, model, keyboard, tryIt
+        case welcome, microphone, model
     }
 
     @Environment(AppSettings.self) private var settings
-    /// Saved, because iOS quits the app when you change its microphone or keyboard access in Settings: reopening
-    /// continues where you were.
+    /// Saved, because iOS quits the app when you change its microphone access in Settings: reopening continues where
+    /// you were.
     @AppStorage(OnboardingView.stepKey) private var savedStep = 0
     static let stepKey = "onboardingStep"
 
     private var step: Step {
         #if DEBUG
-        // Debug builds only: ROGERTHAT_ONBOARDING_STEP=<0-4> opens a step directly, for screenshots.
+        // Debug builds only: ROGERTHAT_ONBOARDING_STEP=<0-2> opens a step directly, for screenshots.
         if let raw = ProcessInfo.processInfo.environment["ROGERTHAT_ONBOARDING_STEP"].flatMap(Int.init),
            let step = Step(rawValue: raw) {
             return step
@@ -32,8 +32,6 @@ struct OnboardingView: View {
                 case .welcome: WelcomeStep(next: self.next)
                 case .microphone: MicrophoneStep(next: self.next)
                 case .model: ModelStep(next: self.next)
-                case .keyboard: KeyboardStep(next: self.next)
-                case .tryIt: TryItStep(next: self.next)
                 }
             }
             .id(self.step)
@@ -164,7 +162,7 @@ private struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 18) {
                 Feature(symbol: "text.bubble", title: "Live text", detail: "Words appear while you speak.")
                 Feature(symbol: "lock.iphone", title: "Stays on your iPhone", detail: "The voice model runs on your iPhone. Nothing is uploaded, and it works offline.")
-                Feature(symbol: "keyboard", title: "A keyboard with a microphone", detail: "Dictate into any app: Messages, Mail, Notes, anywhere you type.")
+                Feature(symbol: "number", title: "Tags as you talk", detail: "Say “hashtag groceries” and the note is tagged #groceries.")
             }
             .padding(20)
             .glassEffect(.regular, in: .rect(cornerRadius: 24))
@@ -276,145 +274,5 @@ private struct ModelStep: View {
             }
         }
         .onAppear { self.engine.model.load() }
-    }
-}
-
-private struct KeyboardStep: View {
-    let next: () -> Void
-    @Environment(DictationEngine.self) private var engine
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        OnboardingPage(
-            symbol: "keyboard",
-            title: "Add the Roger That keyboard",
-            message: "Dictate into any app. Tap the microphone on the keyboard, talk, and your words are typed where your cursor is."
-        ) {
-            KeyboardSetupSteps(showsButton: false)
-                .padding(.top, 8)
-        } actions: {
-            PrimaryActionButton(title: "Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { self.openURL(url) }
-            }
-            SecondaryActionButton(title: self.engine.keyboardStatus?.hasFullAccess == true ? "Continue" : "I've done it", action: self.next)
-        }
-    }
-}
-
-private struct TryItStep: View {
-    let next: () -> Void
-    @State private var text = ""
-    @FocusState private var focused: Bool
-
-    @ViewBuilder private var field: some View {
-        #if DEBUG
-        // Debug builds only: ROGERTHAT_TRYIT_SUBMIT=<send, go, done…> makes a one-line field with that return key,
-        // for comparing return keys with Apple's keyboard.
-        if let label = Self.testSubmitLabel {
-            TextField("Your words appear here", text: self.$text).submitLabel(label)
-        } else {
-            TextField("Your words appear here", text: self.$text, axis: .vertical).lineLimit(3...6)
-        }
-        #else
-        TextField("Your words appear here", text: self.$text, axis: .vertical).lineLimit(3...6)
-        #endif
-    }
-
-    #if DEBUG
-    private static let testSubmitLabel: SubmitLabel? = switch ProcessInfo.processInfo.environment["ROGERTHAT_TRYIT_SUBMIT"] {
-    case "return": .return
-    case "send": .send
-    case "go": .go
-    case "done": .done
-    case "next": .next
-    case "search": .search
-    case "join": .join
-    case "route": .route
-    case "continue": .continue
-    default: nil
-    }
-    #endif
-
-    var body: some View {
-        OnboardingPage(
-            symbol: "sparkles",
-            title: "Try it",
-            message: "Tap the box below. Switch to the Roger That keyboard with the globe key 🌐, then tap the microphone and say something."
-        ) {
-            VStack(alignment: .leading, spacing: 12) {
-                self.field
-                    .focused(self.$focused)
-                    .accessibilityIdentifier("tryItField")
-                    .padding(16)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
-                if !self.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Label("It works. Roger that!", systemImage: "checkmark.circle.fill")
-                        .font(.headline)
-                        .foregroundStyle(.green)
-                }
-            }
-            .padding(.top, 8)
-        } actions: {
-            PrimaryActionButton(title: "Finish", action: self.next)
-        }
-    }
-}
-
-/// The steps to turn on the keyboard, with what the keyboard last reported.
-struct KeyboardSetupSteps: View {
-    var showsButton = true
-    @Environment(DictationEngine.self) private var engine
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 14) {
-                SetupStep(number: 1, text: "Tap **Open Settings**.")
-                SetupStep(number: 2, text: "Tap **Keyboards**.")
-                SetupStep(number: 3, text: "Turn on **Roger That**.")
-                SetupStep(number: 4, text: "Turn on **Allow Full Access**.")
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: .rect(cornerRadius: 24))
-
-            self.status
-
-            Text("**Why Full Access?** iOS does not let keyboards use the microphone, so the keyboard asks the app to listen. Full Access lets the two talk. Nothing you type is sent anywhere.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            if self.showsButton {
-                PrimaryActionButton(title: "Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { self.openURL(url) }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var status: some View {
-        if let status = self.engine.keyboardStatus, status.hasFullAccess {
-            Label("The keyboard is on with Full Access.", systemImage: "checkmark.circle.fill")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(.green)
-        }
-    }
-}
-
-private struct SetupStep: View {
-    let number: Int
-    let text: LocalizedStringKey
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(self.number)")
-                .font(.subheadline.bold())
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(Brand.accent, in: .circle)
-            Text(self.text)
-                .font(.body)
-        }
     }
 }

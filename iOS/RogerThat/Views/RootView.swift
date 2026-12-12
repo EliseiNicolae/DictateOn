@@ -6,7 +6,6 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        @Bindable var engine = self.engine
         Group {
             if self.settings.hasFinishedOnboarding, !Self.forcesOnboarding {
                 NotesHomeView()
@@ -16,9 +15,6 @@ struct RootView: View {
         }
         .onChange(of: self.scenePhase, initial: true) { _, phase in
             self.engine.scenePhaseChanged(phase)
-        }
-        .fullScreenCover(isPresented: $engine.showsKeyboardSession) {
-            KeyboardSessionView()
         }
     }
 

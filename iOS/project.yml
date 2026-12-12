@@ -36,7 +36,6 @@ targets:
         optional: true
     dependencies:
       - package: FluidAudio
-      - target: RogerThatKeyboard
       - target: RogerThatWidgets
     scheme:
       testTargets:
@@ -69,34 +68,6 @@ targets:
         PRODUCT_NAME: RogerThat
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-  RogerThatKeyboard:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: RogerThatKeyboard
-      - path: Shared
-    info:
-      path: RogerThatKeyboard/Info.plist
-      properties:
-        CFBundleDisplayName: Roger That
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.keyboard-service
-          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
-          NSExtensionAttributes:
-            IsASCIICapable: false
-            PrefersRightToLeft: false
-            PrimaryLanguage: en-US
-            RequestsOpenAccess: true
-    entitlements:
-      path: RogerThatKeyboard/RogerThatKeyboard.entitlements
-      properties:
-        com.apple.security.application-groups: [group.com.fluidminimal.rogerthat]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.fluidminimal.rogerthat.keyboard
-        PRODUCT_NAME: RogerThatKeyboard
   RogerThatWidgets:
     type: app-extension
     platform: iOS
@@ -104,7 +75,7 @@ targets:
       - path: RogerThatWidgets
       - path: Intents
       - path: Shared/Brand.swift
-      - path: Shared/KeyboardLink.swift
+      - path: Shared/AppLink.swift
     info:
       path: RogerThatWidgets/Info.plist
       properties:

@@ -26,12 +26,16 @@ struct RecordingView: View {
                     withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("end", anchor: .bottom) }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                RecordingControls(
-                    isFinishing: self.engine.phase == .finishing,
-                    stop: self.engine.stop
-                )
-                .padding(.horizontal, 20)
+            // A bar rather than an inset: the words fade under the tags as they scroll, so the tags stay readable.
+            .safeAreaBar(edge: .bottom) {
+                VStack(spacing: 14) {
+                    RecordingTags()
+                    RecordingControls(
+                        isFinishing: self.engine.phase == .finishing,
+                        stop: self.engine.stop
+                    )
+                    .padding(.horizontal, 20)
+                }
                 .padding(.bottom, 8)
             }
             .toolbar {
@@ -76,6 +80,80 @@ private struct WaitingForWords: View {
     }
 }
 
+/// The note's tags while it records: the ones it has, the ones heard so far, and your other tags to tap on.
+private struct RecordingTags: View {
+    @Environment(DictationEngine.self) private var engine
+    @Environment(NoteStore.self) private var notes
+    /// The note being recorded, kept while the screen closes after Stop.
+    @State private var noteID: UUID?
+    /// The note's tags and your most used ones, picked when the recording starts so the chips stay in place as you
+    /// tap them.
+    @State private var choices: [String] = []
+    @State private var taps = 0
+
+    var body: some View {
+        let noteTags = self.noteID.flatMap(self.notes.note(id:))?.tags ?? []
+        let heard = TagParser.extract(from: self.engine.liveText, knownTags: self.notes.allTags).tags
+        let shown = Self.unique(noteTags + heard).filter { !self.choices.contains($0) } + self.choices
+        VStack(alignment: .leading, spacing: 10) {
+            if noteTags.isEmpty, heard.isEmpty {
+                Text("Say “hashtag” and a name, like “hashtag groceries”, to tag this note.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .padding(.horizontal, 20)
+            }
+            if !shown.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(shown, id: \.self) { tag in
+                            let isOnNote = noteTags.contains(tag)
+                            let isHeard = heard.contains(tag)
+                            TagChip(
+                                tag,
+                                isSelected: isOnNote || isHeard,
+                                action: self.action(for: tag, isOnNote: isOnNote, isHeard: isHeard)
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .scrollIndicators(.hidden)
+                // Bigger chips: you may be tapping them while you walk.
+                .controlSize(.large)
+                .sensoryFeedback(.selection, trigger: self.taps)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.snappy(duration: 0.25), value: shown)
+        .onChange(of: self.engine.recordingNoteID, initial: true) { _, id in
+            guard let id, id != self.noteID else { return }
+            self.noteID = id
+            let noteTags = self.notes.note(id: id)?.tags ?? []
+            self.choices = noteTags + Array(self.notes.allTags.filter { !noteTags.contains($0) }.prefix(8))
+        }
+    }
+
+    /// Tapping adds the tag to the note or takes it off. A tag heard in the recording is added when you stop, so it
+    /// has nothing to do.
+    private func action(for tag: String, isOnNote: Bool, isHeard: Bool) -> (() -> Void)? {
+        guard let id = self.noteID, isOnNote || !isHeard else { return nil }
+        return {
+            self.taps += 1
+            if isOnNote {
+                self.notes.removeTag(tag, from: id)
+            } else {
+                self.notes.addTag(tag, to: id)
+            }
+        }
+    }
+
+    private static func unique(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.filter { seen.insert($0).inserted }
+    }
+}
+
 private struct RecordingControls: View {
     let isFinishing: Bool
     let stop: () -> Void
@@ -97,7 +175,8 @@ private struct RecordingControls: View {
                                 .font(.system(size: 24, weight: .semibold))
                         }
                     }
-                    .frame(width: 64, height: 64)
+                    // The size of the notes screen's microphone, so Stop is where you just tapped.
+                    .frame(width: 50, height: 50)
                 }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)

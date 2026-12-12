@@ -85,7 +85,7 @@ private struct RecordNoteView: View {
                 self.homeScreen
             }
         }
-        .widgetURL(KeyboardLink.recordURL)
+        .widgetURL(AppLink.recordURL)
         .containerBackground(for: .widget) {
             if self.family == .systemSmall {
                 LinearGradient(

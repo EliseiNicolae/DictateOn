@@ -1,16 +1,16 @@
 import Foundation
 import os
 
-/// A short log of what the app and the keyboard did, for testing on a real iPhone. Both append to one file in the app
-/// group; the app copies it into its own Documents folder, where Xcode's device tools can read it. It never holds
-/// dictated text, only lengths and states.
+/// A short log of what the app did, for testing on a real iPhone. It is kept in the app group; the app copies it into
+/// its own Documents folder, where Xcode's device tools can read it. It never holds dictated text, only lengths and
+/// states.
 enum DiagnosticLog {
     private static let logger = Logger(subsystem: "com.fluidminimal.rogerthat", category: "flow")
     private static let queue = DispatchQueue(label: "com.fluidminimal.rogerthat.diagnostics")
     private static let maximumBytes = 256_000
 
     static var sharedFileURL: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: KeyboardLink.appGroup)?
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppLink.appGroup)?
             .appendingPathComponent("diagnostics.log")
     }
 
@@ -21,7 +21,7 @@ enum DiagnosticLog {
         self.queue.async { self.append(line) }
     }
 
-    /// Copies the shared log to `destination` (app only).
+    /// Copies the shared log to `destination`.
     static func mirror(to destination: URL) {
         self.queue.async {
             guard let source = self.sharedFileURL, let data = try? Data(contentsOf: source) else { return }

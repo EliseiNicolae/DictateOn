@@ -4,17 +4,11 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// Records, transcribes live, and sends the text where it belongs: into a note, or to the keyboard. One recording at
-/// a time. Also answers the keyboard: it keeps `host.json` current and starts or stops a dictation when the keyboard
-/// asks.
+/// Records, transcribes live, and writes the text into a note. One recording at a time; the microphone is on only
+/// while it runs.
 @MainActor
 @Observable
 final class DictationEngine {
-    enum Purpose: Equatable {
-        case note(UUID)
-        case keyboard(requestID: String)
-    }
-
     enum Phase: Equatable {
         case idle
         case listening
@@ -41,17 +35,13 @@ final class DictationEngine {
     private let settings: AppSettings
 
     private(set) var phase: Phase = .idle
-    private(set) var purpose: Purpose?
+    /// The note being recorded, until its text is written.
+    private(set) var recordingNoteID: UUID?
     private(set) var liveText = ""
     private(set) var startedAt: Date?
     var problem: String?
     /// The note a finished recording went to, for the notes screen to open.
     var finishedNoteID: UUID?
-    /// The screen shown while the keyboard uses the app.
-    var showsKeyboardSession = false
-    /// The text of the last keyboard dictation, for that screen.
-    private(set) var lastKeyboardText: String?
-    private(set) var keyboardStatus: KeyboardStatus?
 
     private var launched = false
     private var isActive = true
@@ -65,38 +55,20 @@ final class DictationEngine {
     private var recording: [Float] = []
     /// A note's text before this recording, when adding to it.
     private var noteBase = ""
-    private var heartbeat: Timer?
-    private var pendingKeyboardStart: String?
+    /// The note's tags before this recording, for Cancel to put back.
+    private var noteBaseTags: [String] = []
     /// A widget asked for a note before the app was in front.
     private var pendingNoteStart = false
-    private var handledRequests: Set<String> = []
-    private var ticks = 0
-    private var host = HostState()
-    private var commandObserver: DarwinObserver?
-    private var keyboardObserver: DarwinObserver?
 
     init(notes: NoteStore, settings: AppSettings) {
         self.notes = notes
         self.settings = settings
     }
 
-    var isRecordingNote: Bool {
-        if case .note = self.purpose { return true }
-        return false
-    }
-
-    var isServingKeyboard: Bool {
-        if case .keyboard = self.purpose { return true }
-        return false
-    }
+    var isRecordingNote: Bool { self.recordingNoteID != nil }
 
     /// Loudness of the microphone right now, 0 to about 1. Not observed: read it from a `TimelineView`.
     var currentLevel: Float { self.capture.level }
-
-    /// The microphone is on: recording, or waiting for the keyboard after a dictation.
-    private(set) var microphoneIsOn = false
-    /// While idle with the microphone on, it turns off at this time.
-    private(set) var readyUntil: Date?
 
     // MARK: - App life cycle
 
@@ -106,19 +78,9 @@ final class DictationEngine {
         let permission = AVAudioApplication.shared.recordPermission
         DiagnosticLog.note("launched; microphone permission \(permission.rawValue), onboarding done \(self.settings.hasFinishedOnboarding)", from: "app")
         self.model.load()
-        self.keyboardStatus = SharedFile.keyboard.read(KeyboardStatus.self)
-        self.commandObserver = DarwinObserver(.command) { [weak self] in self?.handleKeyboardCommand() }
-        self.keyboardObserver = DarwinObserver(.keyboardSeen) { [weak self] in
-            self?.keyboardStatus = SharedFile.keyboard.read(KeyboardStatus.self)
-        }
         self.capture.onInterruption = { [weak self] in
             MainActor.assumeIsolated { self?.microphoneInterrupted() }
         }
-        self.heartbeat = Timer.scheduledTimer(withTimeInterval: KeyboardLink.heartbeatInterval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
-        self.refreshHostPhase()
-        self.publish(changed: true)
         #if DEBUG
         self.startTestRecordingIfAsked()
         #endif
@@ -139,6 +101,7 @@ final class DictationEngine {
             await self.finish()
             print("RogerThatTest: final text \(Date().timeIntervalSince(stopped)) s after Stop")
             print("RogerThatTest: note text: \(self.notes.notes.first?.text ?? "<none>")")
+            print("RogerThatTest: note tags: \(self.notes.notes.first?.tags ?? [])")
         }
     }
     #endif
@@ -148,47 +111,30 @@ final class DictationEngine {
         switch phase {
         case .active:
             self.isActive = true
-            self.keyboardStatus = SharedFile.keyboard.read(KeyboardStatus.self)
-            if let requestID = self.pendingKeyboardStart {
-                self.pendingKeyboardStart = nil
-                self.startKeyboardDictation(requestID: requestID)
-            } else if self.pendingNoteStart {
+            if self.pendingNoteStart {
                 self.pendingNoteStart = false
                 self.startNoteFromShortcut()
             }
         case .background:
             self.isActive = false
             self.notes.saveNow()
-            DiagnosticLog.mirror(to: URL.documentsDirectory.appendingPathComponent("diagnostics.log"))
+            self.mirrorDiagnostics()
         default:
-            return
+            break
         }
-        self.refreshHostPhase()
-        self.publish(changed: true)
     }
 
-    /// `rogerthat://dictate?request=<id>`: the keyboard opened the app to start listening.
     /// `rogerthat://record`: a widget, the Lock Screen button or Siri asked for a new note.
     func handle(url: URL) {
-        guard url.scheme == KeyboardLink.urlScheme else { return }
-        if url.host == "record" {
-            self.launch()
-            DiagnosticLog.note("opened to record a note", from: "app")
-            guard self.settings.hasFinishedOnboarding else { return }
-            if self.isActive {
-                self.startNoteFromShortcut()
-            } else {
-                self.pendingNoteStart = true
-            }
-            return
-        }
-        guard url.host == "dictate" else { return }
+        guard url.scheme == AppLink.urlScheme, url.host == "record" else { return }
         self.launch()
-        let requestID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "request" }?.value ?? UUID().uuidString
-        DiagnosticLog.note("opened by the keyboard for \(requestID.prefix(8))", from: "app")
-        self.showsKeyboardSession = true
-        self.startKeyboardDictation(requestID: requestID)
+        DiagnosticLog.note("opened to record a note", from: "app")
+        guard self.settings.hasFinishedOnboarding else { return }
+        if self.isActive {
+            self.startNoteFromShortcut()
+        } else {
+            self.pendingNoteStart = true
+        }
     }
 
     // MARK: - Notes
@@ -207,7 +153,8 @@ final class DictationEngine {
         guard self.phase == .idle else { return }
         let note = noteID.flatMap(self.notes.note(id:)) ?? self.notes.create()
         self.noteBase = note.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !self.begin(.note(note.id)), noteID == nil {
+        self.noteBaseTags = note.tags
+        if !self.begin(noteID: note.id), noteID == nil {
             self.notes.delete(note.id)
         }
     }
@@ -220,29 +167,26 @@ final class DictationEngine {
 
     /// Ends the recording and throws away its audio.
     func cancel() {
-        guard self.phase == .listening, let purpose = self.purpose else { return }
+        guard self.phase == .listening, let id = self.recordingNoteID else { return }
         let task = self.streamTask
         task?.cancel()
         _ = self.capture.endCollecting()
         // The next recording starts once this one's live transcription has stopped.
         self.streamTask = Task { await task?.value }
         self.session = nil
-        if case let .note(id) = purpose {
-            if self.noteBase.isEmpty, self.notes.note(id: id)?.duration == 0 {
-                self.notes.delete(id)
-            } else {
-                self.notes.setText(self.noteBase, for: id)
-            }
+        if self.noteBase.isEmpty, self.notes.note(id: id)?.duration == 0 {
+            self.notes.delete(id)
+        } else {
+            self.notes.setText(self.noteBase, for: id)
+            self.notes.setTags(self.noteBaseTags, for: id)
         }
-        self.reset(after: purpose)
+        self.reset()
     }
 
     func finish() async {
-        guard self.phase == .listening, let purpose = self.purpose else { return }
+        guard self.phase == .listening, let id = self.recordingNoteID else { return }
         let stoppedAt = Date()
         self.phase = .finishing
-        self.host.phase = .transcribing
-        self.publish(changed: true)
 
         let task = self.streamTask
         task?.cancel()
@@ -270,9 +214,7 @@ final class DictationEngine {
                 }
                 text = self.cleaned(text)
             } catch {
-                var requestID: String?
-                if case let .keyboard(id) = purpose { requestID = id }
-                self.report("Transcription failed: \(error.localizedDescription)", requestID: requestID)
+                self.report("Transcription failed: \(error.localizedDescription)")
             }
         }
 
@@ -280,28 +222,25 @@ final class DictationEngine {
         DiagnosticLog.note(
             "finished \(String(format: "%.1f", seconds)) s of audio: \(text.count) characters, final text "
                 + "\(String(format: "%.2f", Date().timeIntervalSince(stoppedAt))) s after Stop", from: "app")
-        self.deliver(text.trimmingCharacters(in: .whitespacesAndNewlines), for: purpose, seconds: seconds)
-        self.reset(after: purpose)
+        self.deliver(text.trimmingCharacters(in: .whitespacesAndNewlines), to: id, seconds: seconds)
+        self.reset()
     }
 
     @discardableResult
-    private func begin(_ purpose: Purpose) -> Bool {
-        var requestID: String?
-        if case let .keyboard(id) = purpose { requestID = id }
+    private func begin(noteID: UUID) -> Bool {
         guard AVAudioApplication.shared.recordPermission == .granted else {
-            self.report("Roger That needs the microphone. Turn it on in Settings › Apps › Roger That.", requestID: requestID)
+            self.report("Roger That needs the microphone. Turn it on in Settings › Apps › Roger That.")
             return false
         }
         do {
             try self.capture.start()
-            self.microphoneIsOn = true
         } catch {
-            self.report("The microphone did not start: \(error.localizedDescription)", requestID: requestID)
+            self.report("The microphone did not start: \(error.localizedDescription)")
             return false
         }
         self.capture.beginCollecting()
-        DiagnosticLog.note("listening for \(purpose)", from: "app")
-        self.purpose = purpose
+        DiagnosticLog.note("listening for a note", from: "app")
+        self.recordingNoteID = noteID
         self.phase = .listening
         self.liveText = ""
         self.startedAt = Date()
@@ -310,19 +249,7 @@ final class DictationEngine {
         self.session = nil
         self.streamStarted = false
         self.streamFailed = false
-
-        if case let .keyboard(requestID) = purpose {
-            self.handledRequests.insert(requestID)
-            self.host.requestID = requestID
-        } else {
-            self.host.requestID = nil
-            UIApplication.shared.isIdleTimerDisabled = true
-        }
-        self.host.phase = .listening
-        self.host.liveText = ""
-        self.host.problem = nil
-        self.host.problemRequestID = nil
-        self.publish(changed: true)
+        UIApplication.shared.isIdleTimerDisabled = true
 
         let previous = self.streamTask
         self.streamTask = Task {
@@ -419,58 +346,41 @@ final class DictationEngine {
     }
 
     private func showLive(_ text: String) {
-        guard self.phase == .listening else { return }
+        guard self.phase == .listening, let id = self.recordingNoteID else { return }
         self.liveText = text
-        switch self.purpose {
-        case let .note(id):
-            self.notes.setText(Self.joined(self.noteBase, text), for: id)
-        case .keyboard:
-            self.host.liveText = text
-            self.publish(changed: true)
-        case nil:
-            break
-        }
+        self.notes.setText(Self.joined(self.noteBase, text), for: id)
     }
 
-    private func deliver(_ text: String, for purpose: Purpose, seconds: TimeInterval) {
-        switch purpose {
-        case let .note(id):
-            let combined = Self.joined(self.noteBase, text)
-            if combined.isEmpty {
-                self.notes.delete(id)
-            } else {
-                self.notes.setText(combined, for: id)
-                self.notes.addDuration(seconds, to: id)
-                self.finishedNoteID = id
+    private func deliver(_ text: String, to id: UUID, seconds: TimeInterval) {
+        // Only the new text: the note's earlier text had its tags taken out when it was recorded.
+        let (spoken, tags) = TagParser.extract(from: text, knownTags: self.notes.allTags)
+        let combined = Self.joined(self.noteBase, spoken)
+        if combined.isEmpty {
+            self.notes.delete(id)
+        } else {
+            self.notes.setText(combined, for: id)
+            for tag in tags {
+                self.notes.addTag(tag, to: id)
             }
-            self.notes.saveNow()
-        case let .keyboard(requestID):
-            self.host.result = DictationResult(requestID: requestID, text: text, finishedAt: Date())
-            self.lastKeyboardText = text
+            self.notes.addDuration(seconds, to: id)
+            self.finishedNoteID = id
         }
+        self.notes.saveNow()
     }
 
-    private func reset(after purpose: Purpose) {
+    /// Turns the microphone off once the note's text is written or the recording is cancelled. It stays on until
+    /// then because, with the screen locked, it is what keeps iOS from suspending the app before the note is saved.
+    private func reset() {
         self.phase = .idle
-        self.purpose = nil
+        self.recordingNoteID = nil
         self.liveText = ""
         self.startedAt = nil
         self.noteBase = ""
+        self.noteBaseTags = []
         UIApplication.shared.isIdleTimerDisabled = false
-        switch purpose {
-        case .keyboard:
-            // Stay ready, so the next dictation starts from the keyboard without opening the app.
-            self.readyUntil = Date().addingTimeInterval(TimeInterval(self.settings.keepReadyMinutes * 60))
-            DiagnosticLog.note("microphone stays on for \(self.settings.keepReadyMinutes) min", from: "app")
-        case .note:
-            if (self.readyUntil ?? .distantPast) < Date() {
-                self.stopMicrophone(because: "the note ended")
-            }
-        }
-        self.host.requestID = nil
-        self.host.liveText = ""
-        self.refreshHostPhase()
-        self.publish(changed: true)
+        self.capture.stop()
+        DiagnosticLog.note("microphone off", from: "app")
+        self.mirrorDiagnostics()
     }
 
     private static func joined(_ base: String, _ text: String) -> String {
@@ -480,97 +390,23 @@ final class DictationEngine {
         return base + "\n\n" + text
     }
 
-    // MARK: - Keyboard
+    // MARK: - Microphone and problems
 
-    func turnOffMicrophone() {
-        guard self.phase == .idle else { return }
-        self.stopMicrophone(because: "you turned it off")
-        self.refreshHostPhase()
-        self.publish(changed: true)
-    }
-
-    private func handleKeyboardCommand() {
-        guard let command = SharedFile.command.read(KeyboardCommand.self),
-              Date().timeIntervalSince(command.sentAt) < 60
-        else {
-            DiagnosticLog.note("keyboard signal without a fresh command", from: "app")
-            return
-        }
-        DiagnosticLog.note("keyboard asks \(command.kind.rawValue) for \(command.requestID.prefix(8))", from: "app")
-        switch command.kind {
-        case .start:
-            self.startKeyboardDictation(requestID: command.requestID)
-        case .stop:
-            if self.purpose == .keyboard(requestID: command.requestID) { self.stop() }
-        case .cancel:
-            if self.purpose == .keyboard(requestID: command.requestID) { self.cancel() }
-        }
-    }
-
-    private func startKeyboardDictation(requestID: String) {
-        guard !self.handledRequests.contains(requestID) else { return }
-        guard self.phase == .idle else {
-            self.host.problem = "Roger That is busy recording a note."
-            self.host.problemRequestID = requestID
-            self.publish(changed: true)
-            return
-        }
-        self.lastKeyboardText = nil
-        if !self.begin(.keyboard(requestID: requestID)), !self.isActive {
-            // Opened from the keyboard but not active yet: try again when it is.
-            self.pendingKeyboardStart = requestID
-        }
-    }
-
-    private func stopMicrophone(because reason: String) {
-        DiagnosticLog.note("microphone off: \(reason)", from: "app")
-        self.capture.stop()
-        self.microphoneIsOn = false
-        self.readyUntil = nil
-    }
-
+    /// iOS took the microphone away (a phone call, Siri): the note keeps what was recorded so far.
     private func microphoneInterrupted() {
         DiagnosticLog.note("microphone interrupted while \(self.phase)", from: "app")
-        self.microphoneIsOn = self.capture.isRunning
         if self.phase == .listening {
             self.stop()
-        } else {
-            self.readyUntil = nil
-            self.refreshHostPhase()
-            self.publish(changed: true)
         }
     }
 
-    private func tick() {
-        self.ticks += 1
-        if self.ticks % 5 == 0 { DiagnosticLog.mirror(to: URL.documentsDirectory.appendingPathComponent("diagnostics.log")) }
-        if self.phase == .idle, self.capture.isRunning, (self.readyUntil ?? .distantPast) < Date() {
-            self.stopMicrophone(because: self.readyUntil == nil ? "no keep-ready time was set" : "the keep-ready time ended")
-            self.refreshHostPhase()
-            self.publish(changed: true)
-            return
-        }
-        self.publish(changed: false)
-    }
-
-    /// While idle: ready when the app is in front or the microphone is on (iOS does not let a suspended app start
-    /// the microphone), off otherwise.
-    private func refreshHostPhase() {
-        guard self.phase == .idle else { return }
-        self.host.phase = self.isActive || self.capture.isRunning ? .ready : .off
-    }
-
-    private func report(_ message: String, requestID: String? = nil) {
+    private func report(_ message: String) {
         DiagnosticLog.note("problem: \(message)", from: "app")
         self.problem = message
-        self.host.problem = message
-        self.host.problemRequestID = requestID
-        self.publish(changed: true)
     }
 
-    private func publish(changed: Bool) {
-        self.host.heartbeat = Date()
-        SharedFile.host.write(self.host)
-        if changed { DarwinNotifications.post(.hostChanged) }
+    /// Copies the diagnostics log where Xcode's device tools can read it.
+    private func mirrorDiagnostics() {
+        DiagnosticLog.mirror(to: URL.documentsDirectory.appendingPathComponent("diagnostics.log"))
     }
 }

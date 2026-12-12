@@ -11,6 +11,6 @@ struct StartNoteIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & OpensIntent {
         // The same link the widgets use; the app starts the note when it opens it.
-        .result(opensIntent: OpenURLIntent(KeyboardLink.recordURL))
+        .result(opensIntent: OpenURLIntent(AppLink.recordURL))
     }
 }

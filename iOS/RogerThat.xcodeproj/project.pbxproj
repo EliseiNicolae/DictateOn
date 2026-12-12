@@ -7,47 +7,34 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		059586A699767CABD7CAD6F1 /* parakeet-tdt-0.6b-v2-coreml in Resources */ = {isa = PBXBuildFile; fileRef = 9BB087269CA9DA00CDDFD9BC /* parakeet-tdt-0.6b-v2-coreml */; };
+		0715A612AE353CBF7F52640F /* AppLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = E46816B72203527F6B2D15FD /* AppLink.swift */; };
 		0A1535B8E6DBEAF7A981851C /* RecordingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 555670F33018F9F486A52252 /* RecordingView.swift */; };
 		0B297C934C724F768D0FD532 /* DiagnosticLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666BBAE5364D7F3B63C001FE /* DiagnosticLog.swift */; };
 		0DF63BF499508BE814D45D51 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5B80ECBB0E3A86D88F7B17 /* Brand.swift */; };
 		12F6AF5E65B94E8A799CFC0C /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 02AF44B794D70283A485DC92 /* AppIcon.icon */; };
-		13BA8B9DFD79449D4F1EEE78 /* EmojiCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359A1604E743B39BDF3279F0 /* EmojiCatalog.swift */; };
-		1B2F2F82848005C7AAA532B2 /* KeyboardSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43DF4A35A0825653E3505DF6 /* KeyboardSessionView.swift */; };
 		1E636874D43C71FFD4984AA0 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19A59E5FE542A9D4997414AF /* AppSettings.swift */; };
 		3190854D89ABAE60EE80AA98 /* RecordLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B475CC6C314DCCBC3B9469C /* RecordLinkTests.swift */; };
 		33BF12320DC110E04EB7E64D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E19A601BE98CB173CF830F8 /* OnboardingView.swift */; };
+		3BDD40CEFCEA22B7638AF1AC /* NotePreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7576226F42C6EBDDE004BDBB /* NotePreviewView.swift */; };
 		440062E08130E684BDCC81C2 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5B80ECBB0E3A86D88F7B17 /* Brand.swift */; };
-		443301530F7B7A408486277F /* KeyboardLookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901521137F8C4112A61D3B9C /* KeyboardLookTests.swift */; };
-		4A582754849DDC42E20DDA1A /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3644436DBD6338E3C0CE7B6 /* KeyboardViewController.swift */; };
-		4F30DBE7F384BE8109F12759 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5B80ECBB0E3A86D88F7B17 /* Brand.swift */; };
 		540CCA454A667459BC53C89C /* SpeechModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 810B6CA6994EB18F861A369A /* SpeechModel.swift */; };
 		55E5ACB6D726E14B4AAA3819 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E1DD90A8DC01DE64E22F7253 /* FluidAudio */; };
+		60E34E6707775EBA18BAF500 /* TagChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF58E128085175ED2CA01198 /* TagChip.swift */; };
 		6F54D1132B82C9034933B4C4 /* RogerThatShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E98E6DE0117B07A0168B5D0 /* RogerThatShortcuts.swift */; };
 		7605FD7DD330635F0BDFE6A7 /* RogerThatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 553B64C1C1A43360CA9DC3A3 /* RogerThatApp.swift */; };
 		7EFEF3D1937F54A911D73169 /* StartNoteIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E750094B4D7E0AEAD9F10C /* StartNoteIntent.swift */; };
-		80E7C1E4D3CB5A25BE4DB5C4 /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28E2084584CCD5639150C4CF /* KeyboardView.swift */; };
-		86C08809C7BEF55489D1E00C /* RogerThatKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 40AE7ABD25A2B6B750074628 /* RogerThatKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8860C2C0457D262F1E521133 /* NotesHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EB287893DF8E012CCBBF4AD /* NotesHomeView.swift */; };
 		8BF0FA2A63BF08AAD129650F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073ACB7C3791C66AD77FAD9C /* RootView.swift */; };
-		8F0C926A520A6B21C986AEB0 /* KeyboardModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CF69B7AF46B02433AB61BC6 /* KeyboardModel.swift */; };
 		90B8246A1C5401E215DE5A92 /* AudioCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01EEE35D98744CE63B52BAD1 /* AudioCapture.swift */; };
-		939E9E59DC1D6DE8F18224C9 /* NoteDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1378CE75247C7BF5CC1E90EC /* NoteDetailView.swift */; };
-		A197DC3AC53F48AB3A902D9D /* DarwinNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16D871F16F3C56DF094F276 /* DarwinNotifications.swift */; };
-		AAFFAC1629F6D325E7816C76 /* KeyboardLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94BF57C548E66D013EFD7B6F /* KeyboardLink.swift */; };
-		B353B38CA1D337B7C361D2A6 /* KeyboardFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9DC1F56F2B75B81A1A04073 /* KeyboardFlowTests.swift */; };
-		B450D1B00521F94A6C96C18E /* DarwinNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16D871F16F3C56DF094F276 /* DarwinNotifications.swift */; };
+		95D9695F13CDD886B2A49168 /* TagParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87EA011433B43F7A7F4AFCF4 /* TagParser.swift */; };
+		B103933C63BE837478972A48 /* AppLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = E46816B72203527F6B2D15FD /* AppLink.swift */; };
 		BDE8756A8CFFDD7041864D2B /* StartNoteIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E750094B4D7E0AEAD9F10C /* StartNoteIntent.swift */; };
-		C865C6331C7AC4D070A1EBDE /* parakeet-tdt-0.6b-v2-coreml in Resources */ = {isa = PBXBuildFile; fileRef = 410ACF6FB4A17D21846D2717 /* parakeet-tdt-0.6b-v2-coreml */; };
-		C955B8581F9CFAA2F07C0CDC /* TextAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD683F03C0404B77EE09DA2C /* TextAssistant.swift */; };
 		CC5A60E328431FCC2C07E55A /* NoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C30F0F64E44CCFBCC7AF44 /* NoteStore.swift */; };
 		D9C14AFE33B0E9810A4043A8 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D50E70FC0252F7297EE3E55 /* SettingsView.swift */; };
-		DABA7F4CC90660022F9B47F7 /* KeyLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A159016BD20A6A0777F4375C /* KeyLayout.swift */; };
 		E45549274317C20A780980E0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D61FE0CF9CA8455BD6C4C357 /* Assets.xcassets */; };
-		E7B714E7181204E3F1D80144 /* DiagnosticLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666BBAE5364D7F3B63C001FE /* DiagnosticLog.swift */; };
 		EE241A752D060AB31BDB2AEC /* DictationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909F666BBB3431C22E20FBEB /* DictationEngine.swift */; };
 		F1ACE5DB5D1F6BA6F0AA5021 /* RogerThatWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0277BD7482F65A72832B13D /* RogerThatWidgets.swift */; };
-		F4B0A5CC43C58C37CF348C38 /* KeyboardLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94BF57C548E66D013EFD7B6F /* KeyboardLink.swift */; };
-		FA6992C5B6749B2EC41B185A /* KeyboardLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94BF57C548E66D013EFD7B6F /* KeyboardLink.swift */; };
 		FDB15A0F618CDA6765EBF8A7 /* RogerThatWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7D58211DBD2C3AD0910AC3EB /* RogerThatWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -58,13 +45,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = FE6D03D58D9AAAEEC2D3C77D;
 			remoteInfo = RogerThat;
-		};
-		05DD0678A41BA8AF6B04DE45 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 1471185F0AB06867DB27E1FE /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 4C75E8267F29D52A56FBDEE3;
-			remoteInfo = RogerThatKeyboard;
 		};
 		C63727D2908A7E4E99CE196F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -82,7 +62,6 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				86C08809C7BEF55489D1E00C /* RogerThatKeyboard.appex in Embed Foundation Extensions */,
 				FDB15A0F618CDA6765EBF8A7 /* RogerThatWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
@@ -95,44 +74,33 @@
 		02AF44B794D70283A485DC92 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		073ACB7C3791C66AD77FAD9C /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		0EB287893DF8E012CCBBF4AD /* NotesHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesHomeView.swift; sourceTree = "<group>"; };
-		1378CE75247C7BF5CC1E90EC /* NoteDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteDetailView.swift; sourceTree = "<group>"; };
 		150B82DE13A95C41082FD030 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		15C30F0F64E44CCFBCC7AF44 /* NoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteStore.swift; sourceTree = "<group>"; };
 		19A59E5FE542A9D4997414AF /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
-		28E2084584CCD5639150C4CF /* KeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
-		295CC87B195A50D789B1C90C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2D50E70FC0252F7297EE3E55 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
-		359A1604E743B39BDF3279F0 /* EmojiCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiCatalog.swift; sourceTree = "<group>"; };
 		396888541F0D5FAE6B139058 /* RogerThat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RogerThat.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		40AE7ABD25A2B6B750074628 /* RogerThatKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RogerThatKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		410ACF6FB4A17D21846D2717 /* parakeet-tdt-0.6b-v2-coreml */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "parakeet-tdt-0.6b-v2-coreml"; path = "Model/parakeet-tdt-0.6b-v2-coreml"; sourceTree = SOURCE_ROOT; };
-		43DF4A35A0825653E3505DF6 /* KeyboardSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSessionView.swift; sourceTree = "<group>"; };
 		4C5B80ECBB0E3A86D88F7B17 /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
 		553B64C1C1A43360CA9DC3A3 /* RogerThatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RogerThatApp.swift; sourceTree = "<group>"; };
 		555670F33018F9F486A52252 /* RecordingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingView.swift; sourceTree = "<group>"; };
 		666BBAE5364D7F3B63C001FE /* DiagnosticLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticLog.swift; sourceTree = "<group>"; };
 		6E98E6DE0117B07A0168B5D0 /* RogerThatShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RogerThatShortcuts.swift; sourceTree = "<group>"; };
 		7076D2842E9FD41807E9F8F3 /* RogerThatUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RogerThatUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7576226F42C6EBDDE004BDBB /* NotePreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotePreviewView.swift; sourceTree = "<group>"; };
 		7D58211DBD2C3AD0910AC3EB /* RogerThatWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RogerThatWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		810B6CA6994EB18F861A369A /* SpeechModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechModel.swift; sourceTree = "<group>"; };
 		84E750094B4D7E0AEAD9F10C /* StartNoteIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartNoteIntent.swift; sourceTree = "<group>"; };
+		87EA011433B43F7A7F4AFCF4 /* TagParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagParser.swift; sourceTree = "<group>"; };
 		8B475CC6C314DCCBC3B9469C /* RecordLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordLinkTests.swift; sourceTree = "<group>"; };
 		8E19A601BE98CB173CF830F8 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
-		901521137F8C4112A61D3B9C /* KeyboardLookTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLookTests.swift; sourceTree = "<group>"; };
 		909F666BBB3431C22E20FBEB /* DictationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationEngine.swift; sourceTree = "<group>"; };
-		94BF57C548E66D013EFD7B6F /* KeyboardLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLink.swift; sourceTree = "<group>"; };
-		9CF69B7AF46B02433AB61BC6 /* KeyboardModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardModel.swift; sourceTree = "<group>"; };
-		A159016BD20A6A0777F4375C /* KeyLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLayout.swift; sourceTree = "<group>"; };
-		AD683F03C0404B77EE09DA2C /* TextAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextAssistant.swift; sourceTree = "<group>"; };
+		9BB087269CA9DA00CDDFD9BC /* parakeet-tdt-0.6b-v2-coreml */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "parakeet-tdt-0.6b-v2-coreml"; path = "Model/parakeet-tdt-0.6b-v2-coreml"; sourceTree = SOURCE_ROOT; };
 		B0277BD7482F65A72832B13D /* RogerThatWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RogerThatWidgets.swift; sourceTree = "<group>"; };
 		B069325D231894C064C0E38D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		B9DC1F56F2B75B81A1A04073 /* KeyboardFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardFlowTests.swift; sourceTree = "<group>"; };
 		BD33E81F6E44BA5D9BFD066F /* FluidAudio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FluidAudio; path = ../Vendor/FluidAudio; sourceTree = SOURCE_ROOT; };
 		C7FC289BC33FE69D5D36338F /* RogerThat.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RogerThat.entitlements; sourceTree = "<group>"; };
 		D61FE0CF9CA8455BD6C4C357 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		E3644436DBD6338E3C0CE7B6 /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
-		EE9B9825D52DCA1D23115BBD /* RogerThatKeyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RogerThatKeyboard.entitlements; sourceTree = "<group>"; };
-		F16D871F16F3C56DF094F276 /* DarwinNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarwinNotifications.swift; sourceTree = "<group>"; };
+		DF58E128085175ED2CA01198 /* TagChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagChip.swift; sourceTree = "<group>"; };
+		E46816B72203527F6B2D15FD /* AppLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLink.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -150,7 +118,7 @@
 		14829A59EFF53BA93D46DAA4 /* Model */ = {
 			isa = PBXGroup;
 			children = (
-				410ACF6FB4A17D21846D2717 /* parakeet-tdt-0.6b-v2-coreml */,
+				9BB087269CA9DA00CDDFD9BC /* parakeet-tdt-0.6b-v2-coreml */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -217,10 +185,9 @@
 		630091AA4DC8A974BFA5B52D /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				E46816B72203527F6B2D15FD /* AppLink.swift */,
 				4C5B80ECBB0E3A86D88F7B17 /* Brand.swift */,
-				F16D871F16F3C56DF094F276 /* DarwinNotifications.swift */,
 				666BBAE5364D7F3B63C001FE /* DiagnosticLog.swift */,
-				94BF57C548E66D013EFD7B6F /* KeyboardLink.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -228,12 +195,12 @@
 		7122213773D4197B58AD0714 /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				43DF4A35A0825653E3505DF6 /* KeyboardSessionView.swift */,
-				1378CE75247C7BF5CC1E90EC /* NoteDetailView.swift */,
+				7576226F42C6EBDDE004BDBB /* NotePreviewView.swift */,
 				0EB287893DF8E012CCBBF4AD /* NotesHomeView.swift */,
 				555670F33018F9F486A52252 /* RecordingView.swift */,
 				073ACB7C3791C66AD77FAD9C /* RootView.swift */,
 				2D50E70FC0252F7297EE3E55 /* SettingsView.swift */,
+				DF58E128085175ED2CA01198 /* TagChip.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -241,32 +208,16 @@
 		7598B353D0C82994447D2D34 /* RogerThatUITests */ = {
 			isa = PBXGroup;
 			children = (
-				B9DC1F56F2B75B81A1A04073 /* KeyboardFlowTests.swift */,
-				901521137F8C4112A61D3B9C /* KeyboardLookTests.swift */,
 				8B475CC6C314DCCBC3B9469C /* RecordLinkTests.swift */,
 			);
 			path = RogerThatUITests;
-			sourceTree = "<group>";
-		};
-		97BE404E5938CA025BE185E0 /* RogerThatKeyboard */ = {
-			isa = PBXGroup;
-			children = (
-				359A1604E743B39BDF3279F0 /* EmojiCatalog.swift */,
-				295CC87B195A50D789B1C90C /* Info.plist */,
-				9CF69B7AF46B02433AB61BC6 /* KeyboardModel.swift */,
-				28E2084584CCD5639150C4CF /* KeyboardView.swift */,
-				E3644436DBD6338E3C0CE7B6 /* KeyboardViewController.swift */,
-				A159016BD20A6A0777F4375C /* KeyLayout.swift */,
-				EE9B9825D52DCA1D23115BBD /* RogerThatKeyboard.entitlements */,
-				AD683F03C0404B77EE09DA2C /* TextAssistant.swift */,
-			);
-			path = RogerThatKeyboard;
 			sourceTree = "<group>";
 		};
 		A1CDDE2357F5274C2687816F /* Notes */ = {
 			isa = PBXGroup;
 			children = (
 				15C30F0F64E44CCFBCC7AF44 /* NoteStore.swift */,
+				87EA011433B43F7A7F4AFCF4 /* TagParser.swift */,
 			);
 			path = Notes;
 			sourceTree = "<group>";
@@ -291,7 +242,6 @@
 			isa = PBXGroup;
 			children = (
 				396888541F0D5FAE6B139058 /* RogerThat.app */,
-				40AE7ABD25A2B6B750074628 /* RogerThatKeyboard.appex */,
 				7076D2842E9FD41807E9F8F3 /* RogerThatUITests.xctest */,
 				7D58211DBD2C3AD0910AC3EB /* RogerThatWidgets.appex */,
 			);
@@ -306,7 +256,6 @@
 				14829A59EFF53BA93D46DAA4 /* Model */,
 				A4EC6C14CB05BD016348B660 /* Packages */,
 				3FC230CA1CE7641448578842 /* RogerThat */,
-				97BE404E5938CA025BE185E0 /* RogerThatKeyboard */,
 				7598B353D0C82994447D2D34 /* RogerThatUITests */,
 				4E2FBD6AC7DDEC011FE1D18D /* RogerThatWidgets */,
 				630091AA4DC8A974BFA5B52D /* Shared */,
@@ -352,23 +301,6 @@
 			productReference = 7D58211DBD2C3AD0910AC3EB /* RogerThatWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		4C75E8267F29D52A56FBDEE3 /* RogerThatKeyboard */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 5E0CD43A6AB83DD99D8C037A /* Build configuration list for PBXNativeTarget "RogerThatKeyboard" */;
-			buildPhases = (
-				B6F47CDAB35255C8D106C009 /* Sources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = RogerThatKeyboard;
-			packageProductDependencies = (
-			);
-			productName = RogerThatKeyboard;
-			productReference = 40AE7ABD25A2B6B750074628 /* RogerThatKeyboard.appex */;
-			productType = "com.apple.product-type.app-extension";
-		};
 		CA257056E654E918DE2D1C6A /* RogerThatUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 340660DC3BF66634D35742DE /* Build configuration list for PBXNativeTarget "RogerThatUITests" */;
@@ -400,7 +332,6 @@
 			buildRules = (
 			);
 			dependencies = (
-				EF03CFBF388C35E321270C41 /* PBXTargetDependency */,
 				CECD54A02C5367DB6417BF85 /* PBXTargetDependency */,
 			);
 			name = RogerThat;
@@ -421,10 +352,6 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					2C64C0BFF5EDE2D39C4940FB = {
-						DevelopmentTeam = 2KNY2RZVGC;
-						ProvisioningStyle = Automatic;
-					};
-					4C75E8267F29D52A56FBDEE3 = {
 						DevelopmentTeam = 2KNY2RZVGC;
 						ProvisioningStyle = Automatic;
 					};
@@ -457,7 +384,6 @@
 			projectRoot = "";
 			targets = (
 				FE6D03D58D9AAAEEC2D3C77D /* RogerThat */,
-				4C75E8267F29D52A56FBDEE3 /* RogerThatKeyboard */,
 				CA257056E654E918DE2D1C6A /* RogerThatUITests */,
 				2C64C0BFF5EDE2D39C4940FB /* RogerThatWidgets */,
 			);
@@ -471,7 +397,7 @@
 			files = (
 				12F6AF5E65B94E8A799CFC0C /* AppIcon.icon in Resources */,
 				E45549274317C20A780980E0 /* Assets.xcassets in Resources */,
-				C865C6331C7AC4D070A1EBDE /* parakeet-tdt-0.6b-v2-coreml in Resources */,
+				059586A699767CABD7CAD6F1 /* parakeet-tdt-0.6b-v2-coreml in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -504,8 +430,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B353B38CA1D337B7C361D2A6 /* KeyboardFlowTests.swift in Sources */,
-				443301530F7B7A408486277F /* KeyboardLookTests.swift in Sources */,
 				3190854D89ABAE60EE80AA98 /* RecordLinkTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -514,8 +438,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0715A612AE353CBF7F52640F /* AppLink.swift in Sources */,
 				0DF63BF499508BE814D45D51 /* Brand.swift in Sources */,
-				FA6992C5B6749B2EC41B185A /* KeyboardLink.swift in Sources */,
 				F1ACE5DB5D1F6BA6F0AA5021 /* RogerThatWidgets.swift in Sources */,
 				BDE8756A8CFFDD7041864D2B /* StartNoteIntent.swift in Sources */,
 			);
@@ -525,15 +449,13 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B103933C63BE837478972A48 /* AppLink.swift in Sources */,
 				1E636874D43C71FFD4984AA0 /* AppSettings.swift in Sources */,
 				90B8246A1C5401E215DE5A92 /* AudioCapture.swift in Sources */,
 				440062E08130E684BDCC81C2 /* Brand.swift in Sources */,
-				B450D1B00521F94A6C96C18E /* DarwinNotifications.swift in Sources */,
 				0B297C934C724F768D0FD532 /* DiagnosticLog.swift in Sources */,
 				EE241A752D060AB31BDB2AEC /* DictationEngine.swift in Sources */,
-				AAFFAC1629F6D325E7816C76 /* KeyboardLink.swift in Sources */,
-				1B2F2F82848005C7AAA532B2 /* KeyboardSessionView.swift in Sources */,
-				939E9E59DC1D6DE8F18224C9 /* NoteDetailView.swift in Sources */,
+				3BDD40CEFCEA22B7638AF1AC /* NotePreviewView.swift in Sources */,
 				CC5A60E328431FCC2C07E55A /* NoteStore.swift in Sources */,
 				8860C2C0457D262F1E521133 /* NotesHomeView.swift in Sources */,
 				33BF12320DC110E04EB7E64D /* OnboardingView.swift in Sources */,
@@ -544,23 +466,8 @@
 				D9C14AFE33B0E9810A4043A8 /* SettingsView.swift in Sources */,
 				540CCA454A667459BC53C89C /* SpeechModel.swift in Sources */,
 				7EFEF3D1937F54A911D73169 /* StartNoteIntent.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		B6F47CDAB35255C8D106C009 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				4F30DBE7F384BE8109F12759 /* Brand.swift in Sources */,
-				A197DC3AC53F48AB3A902D9D /* DarwinNotifications.swift in Sources */,
-				E7B714E7181204E3F1D80144 /* DiagnosticLog.swift in Sources */,
-				13BA8B9DFD79449D4F1EEE78 /* EmojiCatalog.swift in Sources */,
-				DABA7F4CC90660022F9B47F7 /* KeyLayout.swift in Sources */,
-				F4B0A5CC43C58C37CF348C38 /* KeyboardLink.swift in Sources */,
-				8F0C926A520A6B21C986AEB0 /* KeyboardModel.swift in Sources */,
-				80E7C1E4D3CB5A25BE4DB5C4 /* KeyboardView.swift in Sources */,
-				4A582754849DDC42E20DDA1A /* KeyboardViewController.swift in Sources */,
-				C955B8581F9CFAA2F07C0CDC /* TextAssistant.swift in Sources */,
+				60E34E6707775EBA18BAF500 /* TagChip.swift in Sources */,
+				95D9695F13CDD886B2A49168 /* TagParser.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -576,11 +483,6 @@
 			isa = PBXTargetDependency;
 			target = FE6D03D58D9AAAEEC2D3C77D /* RogerThat */;
 			targetProxy = 02AA25CDBCE5EBC038C6131A /* PBXContainerItemProxy */;
-		};
-		EF03CFBF388C35E321270C41 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 4C75E8267F29D52A56FBDEE3 /* RogerThatKeyboard */;
-			targetProxy = 05DD0678A41BA8AF6B04DE45 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -659,23 +561,6 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Release;
-		};
-		30D48396472F876245766844 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = RogerThatKeyboard/RogerThatKeyboard.entitlements;
-				INFOPLIST_FILE = RogerThatKeyboard/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.fluidminimal.rogerthat.keyboard;
-				PRODUCT_NAME = RogerThatKeyboard;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -800,23 +685,6 @@
 			};
 			name = Release;
 		};
-		DF141F2CF172D0E231FD82AC /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = RogerThatKeyboard/RogerThatKeyboard.entitlements;
-				INFOPLIST_FILE = RogerThatKeyboard/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.fluidminimal.rogerthat.keyboard;
-				PRODUCT_NAME = RogerThatKeyboard;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
 		E6B9D4E4B958FA3D2B825F98 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -869,15 +737,6 @@
 			buildConfigurations = (
 				20F4A276340E596499F63447 /* Debug */,
 				F306DF8AE1D550ABE4E52835 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
-		};
-		5E0CD43A6AB83DD99D8C037A /* Build configuration list for PBXNativeTarget "RogerThatKeyboard" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				DF141F2CF172D0E231FD82AC /* Debug */,
-				30D48396472F876245766844 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

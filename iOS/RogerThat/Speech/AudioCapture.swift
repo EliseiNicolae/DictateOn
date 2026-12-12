@@ -4,9 +4,8 @@ import AVFoundation
 import FluidAudio
 #endif
 
-/// The microphone as 16 kHz mono samples, the format the model reads. The engine can run with nobody listening, which
-/// keeps the app alive in the background so the keyboard can start a dictation without opening it; samples are kept
-/// only between `beginCollecting()` and `endCollecting()`.
+/// The microphone as 16 kHz mono samples, the format the model reads. While it runs, the audio background mode keeps
+/// the app alive with the screen locked; samples are kept only between `beginCollecting()` and `endCollecting()`.
 final class AudioCapture: @unchecked Sendable {
     enum CaptureError: LocalizedError {
         case noMicrophone
@@ -68,7 +67,7 @@ final class AudioCapture: @unchecked Sendable {
     func start() throws {
         guard !self.isRunning else { return }
         let session = AVAudioSession.sharedInstance()
-        // Mix with others so music keeps playing while the microphone waits for the keyboard.
+        // Mix with others so music or a podcast that is playing keeps playing while you record.
         try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
         try session.setActive(true)
         let input = self.engine.inputNode

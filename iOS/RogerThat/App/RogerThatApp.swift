@@ -12,12 +12,6 @@ struct RogerThatApp: App {
         self._notes = State(initialValue: notes)
         self._settings = State(initialValue: settings)
         self._engine = State(initialValue: DictationEngine(notes: notes, settings: settings))
-        #if DEBUG
-        // Debug builds: ROGERTHAT_KEYBOARD_DEMO=preview:q or accents:e holds that key down in the keyboard, for
-        // screenshots. Passed through the app group; cleared when not set.
-        UserDefaults(suiteName: KeyboardLink.appGroup)?.set(
-            ProcessInfo.processInfo.environment["ROGERTHAT_KEYBOARD_DEMO"], forKey: "debugKeyboardDemo")
-        #endif
     }
 
     var body: some Scene {
